@@ -20,12 +20,12 @@ export default function ShopSortSelect({ value, onValueChange, compact = false, 
         className={cn(
           "group flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-xl px-2.5 text-left text-brand-foreground transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-ring focus-visible:outline-none",
           compact
-            ? "h-11 text-sm font-semibold hover:bg-brand-muted data-[state=open]:bg-brand-accent"
+            ? "h-11 text-sm font-semibold hover:bg-brand-muted data-[state=open]:bg-brand-accent max-[359px]:gap-1 max-[359px]:px-2"
             : "h-10 border border-brand-border bg-brand-card text-sm hover:border-brand-primary data-[state=open]:border-brand-primary",
           className,
         )}
       >
-        <ArrowDownWideNarrow aria-hidden="true" className="hidden size-4 shrink-0 text-brand-muted-foreground min-[360px]:block" />
+        <ArrowDownWideNarrow aria-hidden="true" className="hidden size-4 shrink-0 text-brand-muted-foreground min-[400px]:block" />
         <span className="min-w-0 flex-1 truncate">
           <Select.Value>{getLabel(selected)}</Select.Value>
         </span>

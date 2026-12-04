@@ -75,14 +75,14 @@ export default function ShopPage() {
       </PageHeader>
 
       <div className="mx-auto grid max-w-[1536px] gap-4 px-4 py-6 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:px-8 lg:py-10 2xl:grid-cols-[280px_minmax(0,1fr)] 2xl:gap-12">
-        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)] gap-1 rounded-2xl border border-brand-border bg-brand-card p-1.5 lg:hidden">
+        <div className="grid grid-cols-2 gap-1 rounded-2xl border border-brand-border bg-brand-card p-1.5 lg:hidden">
           <button
             type="button"
             aria-controls="shop-filtros"
             aria-expanded={filtersOpen}
             onClick={() => setFiltersOpen((open) => !open)}
             className={cn(
-              "flex min-h-11 items-center gap-1.5 rounded-xl bg-brand-accent px-2.5 text-sm font-semibold text-brand-accent-foreground transition-colors focus-visible:outline-2 focus-visible:outline-brand-ring sm:gap-2 sm:px-3",
+              "flex h-11 items-center gap-1.5 rounded-xl bg-brand-accent px-2.5 text-sm font-semibold text-brand-accent-foreground transition-colors focus-visible:outline-2 focus-visible:outline-brand-ring sm:gap-2 sm:px-3",
               filtersOpen || activeFilters
                 ? "ring-1 ring-inset ring-brand-primary/50"
                 : "hover:bg-brand-primary/10",
