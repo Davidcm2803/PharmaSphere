@@ -8,9 +8,15 @@ import {
   LogOut,
   LayoutDashboard,
   Home,
+  HeartPulse,
+  Info,
+  LayoutGrid,
+  Menu,
+  Store,
   Sun,
   Moon,
   UserRound,
+  X,
 } from "lucide-react";
 import { cn } from "../../lib/utils";
 import { AuthModal } from "./AuthModal";
@@ -18,10 +24,10 @@ import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 
 const NAV_LINKS = [
-  { to: "/shop", label: "Shop" },
-  { to: "/categories", label: "Categories" },
-  { to: "/wellness", label: "Wellness hub" },
-  { to: "/about", label: "About us" },
+  { to: "/shop", label: "Shop", mobileLabel: "Tienda", icon: Store },
+  { to: "/categories", label: "Categories", mobileLabel: "Categorías", icon: LayoutGrid },
+  { to: "/wellness", label: "Wellness hub", mobileLabel: "Bienestar", icon: HeartPulse },
+  { to: "/about", label: "About us", mobileLabel: "Sobre nosotros", icon: Info },
 ];
 
 // Roles del backend que pueden entrar al panel
@@ -60,12 +66,12 @@ const outlineBtn = cn(
   "hover:bg-brand-muted hover:text-brand-foreground",
 );
 
-const bottomItem = (active = false) =>
+const mobileItem = ({ isActive = false } = {}) =>
   cn(
-    "flex flex-1 flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium transition-colors",
-    active
-      ? "text-brand-primary"
-      : "text-brand-muted-foreground hover:text-brand-foreground",
+    "flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-ring",
+    isActive
+      ? "bg-brand-accent text-brand-accent-foreground"
+      : "text-brand-foreground hover:bg-brand-muted",
   );
 
 // Menú de usuario estilo Microsoft: avatar que abre una tarjeta
@@ -172,12 +178,47 @@ export default function Navbar() {
   const { user, loading, logout } = useAuth();
   const { count: cartCount } = useCart();
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
 
   const [showModal, setShowModal] = useState(false);
   const [query, setQuery] = useState("");
   const [dark, setDark] = useState(getInitialDark);
+  const [mobileOpenKey, setMobileOpenKey] = useState(null);
+  const mobileTriggerRef = useRef(null);
+  const mobileMenuRef = useRef(null);
 
   const isStaff = STAFF_ROLES.includes(user?.rol);
+  const mobileOpen = mobileOpenKey === locationKey;
+  const closeMobileMenu = () => setMobileOpenKey(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const handlePointerDown = ({ target }) => {
+      if (!mobileTriggerRef.current?.contains(target) && !mobileMenuRef.current?.contains(target)) {
+        setMobileOpenKey(null);
+      }
+    };
+    const handleEscape = (event) => {
+      if (event.key !== "Escape") return;
+      setMobileOpenKey(null);
+      mobileTriggerRef.current?.focus();
+    };
+
+    const desktop = window.matchMedia("(min-width: 80rem)");
+    const handleBreakpoint = ({ matches }) => {
+      if (matches) setMobileOpenKey(null);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleEscape);
+    desktop.addEventListener("change", handleBreakpoint);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleEscape);
+      desktop.removeEventListener("change", handleBreakpoint);
+    };
+  }, [mobileOpen]);
 
   // El modo oscuro vive solo mientras en este componente
   useEffect(() => {
@@ -194,6 +235,7 @@ export default function Navbar() {
     e.preventDefault();
     const q = query.trim();
     if (!q) return;
+    closeMobileMenu();
     navigate(`/shop?q=${encodeURIComponent(q)}`);
   };
 
@@ -228,9 +270,9 @@ export default function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-brand-border bg-brand-background/95 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-6 px-4 sm:px-6 lg:px-10 xl:h-[88px] 2xl:px-16">
+        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-10 xl:h-[88px] 2xl:px-16">
           {/* Logo */}
-          <Link to="/" className="flex shrink-0 items-center gap-3">
+          <Link to="/" className="flex shrink-0 items-center gap-2 sm:gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary text-brand-primary-foreground xl:h-11 xl:w-11">
               <Pill className="h-5 w-5 -rotate-45" />
             </span>
@@ -259,7 +301,7 @@ export default function Navbar() {
             {searchForm}
           </div>
 
-          <div className="ml-auto flex items-center gap-2.5 xl:ml-0">
+          <div className="ml-auto flex items-center gap-2 sm:gap-2.5 xl:ml-0">
             <div className="hidden items-center gap-2.5 xl:flex">
               {loading ? (
                 <div className="h-10 w-10 animate-pulse rounded-full bg-brand-muted" />
@@ -305,68 +347,84 @@ export default function Navbar() {
                 {cartCount}
               </span>
             </Link>
+
+            <button
+              ref={mobileTriggerRef}
+              type="button"
+              onClick={() => setMobileOpenKey(mobileOpen ? null : locationKey)}
+              aria-label={mobileOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
+              aria-expanded={mobileOpen}
+              aria-controls="mobile-navigation"
+              className={cn(outlineBtn, "h-11 w-11 shrink-0 focus-visible:outline-2 focus-visible:outline-brand-ring xl:hidden")}
+            >
+              {mobileOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}
+            </button>
           </div>
         </div>
 
-        <div className="px-6 pb-3 sm:px-10 xl:hidden">{searchForm}</div>
-      </header>
-
-      {/* Barra inferior móvil */}
-      <nav
-        aria-label="Navegación móvil"
-        className="fixed inset-x-0 bottom-0 z-50 flex border-t border-brand-border bg-brand-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur xl:hidden"
-      >
-        <NavLink to="/" end className={({ isActive }) => bottomItem(isActive)}>
-          <Home className="h-5 w-5" />
-          Inicio
-        </NavLink>
-
-        <NavLink to="/cart" className={({ isActive }) => bottomItem(isActive)}>
-          <span className="relative">
-            <ShoppingCart className="h-5 w-5" />
-            {cartCount > 0 && (
-              <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-primary px-1 text-[9px] font-bold text-brand-primary-foreground">
-                {cartCount}
-              </span>
-            )}
-          </span>
-          Carrito
-        </NavLink>
-
-        {user?.rol === "cliente" && (
-          <NavLink
-            to="/mi-perfil"
-            className={({ isActive }) => bottomItem(isActive)}
-          >
-            <UserRound className="h-5 w-5" />
-            Perfil
+        <nav
+          ref={mobileMenuRef}
+          id="mobile-navigation"
+          aria-label="Navegación móvil"
+          hidden={!mobileOpen}
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-7.25rem)] overflow-y-auto border-b border-brand-border bg-brand-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg sm:right-6 sm:left-auto sm:w-80 sm:rounded-b-xl sm:border-x xl:hidden"
+        >
+          <NavLink to="/" end onClick={closeMobileMenu} className={mobileItem}>
+            <Home aria-hidden="true" className="h-[18px] w-[18px]" />
+            Inicio
           </NavLink>
-        )}
 
-        {/* Solo aparece para admin y empleado */}
-        {user && isStaff && (
-          <NavLink
-            to="/admin"
-            className={({ isActive }) => bottomItem(isActive)}
-          >
-            <LayoutDashboard className="h-5 w-5" />
-            Admin
-          </NavLink>
-        )}
-
-        {!loading &&
-          (user ? (
-            <button onClick={handleLogout} className={bottomItem()}>
-              <LogOut className="h-5 w-5" />
-              Salir
-            </button>
-          ) : (
-            <button onClick={() => setShowModal(true)} className={bottomItem()}>
-              <LogIn className="h-5 w-5" />
-              Iniciar sesión
-            </button>
+          {NAV_LINKS.map(({ to, mobileLabel, icon: Icon }) => (
+            <NavLink key={to} to={to} onClick={closeMobileMenu} className={mobileItem}>
+              <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
+              {mobileLabel}
+            </NavLink>
           ))}
-      </nav>
+
+          <div className="mt-2 border-t border-brand-border pt-2">
+            <NavLink to="/cart" onClick={closeMobileMenu} className={mobileItem}>
+              <ShoppingCart aria-hidden="true" className="h-[18px] w-[18px]" />
+              Carrito
+              {cartCount > 0 && (
+                <span className="ml-auto rounded-full bg-brand-primary px-2 py-0.5 text-xs text-brand-primary-foreground">
+                  {cartCount}
+                </span>
+              )}
+            </NavLink>
+
+            {user?.rol === "cliente" && (
+              <NavLink to="/mi-perfil" onClick={closeMobileMenu} className={mobileItem}>
+                <UserRound aria-hidden="true" className="h-[18px] w-[18px]" />
+                Mi perfil
+              </NavLink>
+            )}
+
+            {isStaff && (
+              <NavLink to="/admin" onClick={closeMobileMenu} className={mobileItem}>
+                <LayoutDashboard aria-hidden="true" className="h-[18px] w-[18px]" />
+                Panel de administración
+              </NavLink>
+            )}
+
+            {!loading && (
+              <button
+                type="button"
+                onClick={() => {
+                  closeMobileMenu();
+                  if (user) handleLogout();
+                  else setShowModal(true);
+                }}
+                className={mobileItem()}
+              >
+                {user ? <LogOut aria-hidden="true" className="h-[18px] w-[18px]" /> : <LogIn aria-hidden="true" className="h-[18px] w-[18px]" />}
+                {user ? "Cerrar sesión" : "Iniciar sesión"}
+              </button>
+            )}
+          </div>
+        </nav>
+
+        <div className="px-4 pb-3 sm:px-6 lg:px-10 xl:hidden">{searchForm}</div>
+      </header>
 
       {showModal && (
         <AuthModal
