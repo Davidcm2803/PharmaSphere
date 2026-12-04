@@ -79,11 +79,8 @@ export default function ProductCard({ product }) {
         </div>
       </Link>
 
-      <div className="px-1 pb-1 pt-4">
-        <AddToCartButton
-          product={product}
-          className="w-full !rounded-full !border !border-brand-border !bg-transparent !text-brand-foreground transition-colors hover:!border-brand-primary hover:!bg-brand-primary hover:!text-brand-primary-foreground"
-        />
+      <div className="@container/cart-actions px-1 pb-1 pt-4">
+        <AddToCartButton product={product} />
       </div>
     </div>
   );

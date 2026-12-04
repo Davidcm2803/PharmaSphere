@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
-import { Check, Minus, Plus, ShoppingCart } from "lucide-react";
+import { Check, CircleSlash, Minus, Plus, ShoppingCart } from "lucide-react";
 import { useCart } from "../../context/CartContext";
 import { cn } from "../../lib/utils";
 
 const stepperBtn =
-  "flex h-full w-10 shrink-0 sm:w-9 items-center justify-center text-brand-muted-foreground transition-colors hover:bg-brand-muted hover:text-brand-foreground disabled:cursor-not-allowed disabled:opacity-40";
+  "group/stepper flex h-full w-10 shrink-0 items-center justify-center text-brand-muted-foreground transition-colors hover:bg-brand-muted hover:text-brand-foreground disabled:cursor-not-allowed disabled:opacity-40 sm:w-9 @max-[19rem]/cart-actions:w-6 @max-[19rem]/cart-actions:hover:bg-transparent @max-[19rem]/cart-actions:disabled:opacity-100 @max-[9.75rem]/cart-actions:w-5";
+
+const stepperIcon =
+  "flex items-center justify-center @max-[19rem]/cart-actions:size-5 @max-[19rem]/cart-actions:rounded-full @max-[19rem]/cart-actions:bg-brand-accent @max-[19rem]/cart-actions:text-brand-accent-foreground @max-[19rem]/cart-actions:group-disabled/stepper:bg-brand-muted @max-[19rem]/cart-actions:group-disabled/stepper:text-brand-muted-foreground @max-[9.75rem]/cart-actions:size-4";
+
+const stepperGlyph = "size-4 @max-[19rem]/cart-actions:size-3.5 @max-[9.75rem]/cart-actions:size-3";
 
 export default function AddToCartButton({ product, className = "", showQuantity = true }) {
   const { items, addItem } = useCart();
@@ -36,15 +41,28 @@ export default function AddToCartButton({ product, className = "", showQuantity 
   };
 
   const blocked = agotado || maximo;
+  const label = agotado
+    ? "Agotado"
+    : maximo
+      ? "Máximo en tu carrito"
+      : added
+        ? "Agregado"
+        : showQuantity && cantidad > 1
+          ? `Agregar ${cantidad}`
+          : "Agregar al carrito";
+  const compactLabel = agotado ? "Agotado" : maximo ? "Máximo" : added ? "Agregado" : "Agregar";
+  const Icon = blocked ? CircleSlash : added ? Check : ShoppingCart;
 
   const button = (
     <button
       type="button"
       onClick={handleClick}
       disabled={blocked}
+      aria-label={label}
       className={cn(
-        "inline-flex h-11 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-all duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary",
-        showQuantity ? "basis-[9.5rem] flex-1" : "w-full",
+        "inline-flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-full border px-2.5 py-2 text-center text-sm leading-tight font-semibold transition-all duration-200 active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-primary sm:gap-2 sm:px-4",
+        showQuantity ? "flex-[1_1_11.5rem]" : "w-full",
+        "@max-[19rem]/cart-actions:gap-1 @max-[19rem]/cart-actions:px-1 @max-[19rem]/cart-actions:text-[11px]",
         blocked
           ? "cursor-not-allowed border-brand-border bg-brand-muted text-brand-muted-foreground"
           : added
@@ -52,20 +70,16 @@ export default function AddToCartButton({ product, className = "", showQuantity 
             : "border-brand-primary bg-brand-primary text-brand-primary-foreground hover:opacity-90",
       )}
     >
-      {agotado ? (
-        "Agotado"
-      ) : maximo ? (
-        "Máximo en tu carrito"
-      ) : added ? (
-        <>
-          <Check className="h-4 w-4" /> Agregado
-        </>
-      ) : (
-        <>
-          <ShoppingCart className="h-4 w-4 shrink-0" />{" "}
-          {showQuantity && cantidad > 1 ? `Agregar ${cantidad}` : "Agregar al carrito"}
-        </>
-      )}
+      <Icon aria-hidden="true" className={cn(
+        "size-4 shrink-0 @max-[19rem]/cart-actions:size-3.5",
+        blocked && "hidden @max-[19rem]/cart-actions:block",
+      )} />
+      <span aria-hidden="true" className="min-w-0 wrap-break-word @max-[19rem]/cart-actions:hidden">
+        {label}
+      </span>
+      <span aria-hidden="true" className="hidden whitespace-nowrap @max-[19rem]/cart-actions:block @max-[9.75rem]/cart-actions:hidden">
+        {compactLabel}
+      </span>
     </button>
   );
 
@@ -74,10 +88,11 @@ export default function AddToCartButton({ product, className = "", showQuantity 
   }
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-2", className)}>
+    <div className={cn("flex flex-wrap items-center gap-2 @max-[19rem]/cart-actions:grid @max-[19rem]/cart-actions:grid-cols-2 @max-[19rem]/cart-actions:gap-1", className)}>
       <div
         className={cn(
-          "mx-auto flex h-11 shrink-0 items-center overflow-hidden rounded-full border border-brand-border bg-brand-card transition-colors focus-within:border-brand-primary",
+          "mx-auto flex h-11 max-w-full shrink-0 items-center overflow-hidden rounded-full border border-brand-border bg-brand-card transition-colors focus-within:border-brand-primary",
+          "@max-[19rem]/cart-actions:mx-0 @max-[19rem]/cart-actions:min-w-0 @max-[19rem]/cart-actions:px-1 @max-[9.75rem]/cart-actions:px-0",
           blocked && "opacity-50",
         )}
       >
@@ -88,7 +103,9 @@ export default function AddToCartButton({ product, className = "", showQuantity 
           aria-label="Disminuir cantidad"
           className={stepperBtn}
         >
-          <Minus className="h-4 w-4" />
+          <span className={stepperIcon}>
+            <Minus aria-hidden="true" className={stepperGlyph} />
+          </span>
         </button>
         <input
           type="text"
@@ -99,7 +116,7 @@ export default function AddToCartButton({ product, className = "", showQuantity 
           onFocus={(e) => e.target.select()}
           disabled={blocked}
           aria-label="Cantidad"
-          className="h-full w-9 bg-transparent text-center text-base font-semibold tabular-nums text-brand-foreground focus:outline-none sm:text-sm"
+          className="h-full w-9 min-w-0 bg-transparent text-center text-base font-semibold tabular-nums text-brand-foreground focus:outline-none sm:text-sm @max-[19rem]/cart-actions:flex-1"
         />
         <button
           type="button"
@@ -108,7 +125,9 @@ export default function AddToCartButton({ product, className = "", showQuantity 
           aria-label="Aumentar cantidad"
           className={stepperBtn}
         >
-          <Plus className="h-4 w-4" />
+          <span className={stepperIcon}>
+            <Plus aria-hidden="true" className={stepperGlyph} />
+          </span>
         </button>
       </div>
       {button}
