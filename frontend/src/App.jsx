@@ -1,7 +1,7 @@
 ﻿import { Navigate, Route, Routes } from "react-router-dom";
 import PublicLayout from "./components/public/PublicLayout";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
-import AdminRoutes from "./pages/Admin/AdminRoutes";
+import AdminRoutes from "./pages/admin/AdminRoutes";
 import Home from "./pages/Public/home";
 import ShopPage from "./pages/Public/ShopPage";
 import ProductDetailPage from "./pages/Public/ProductDetailPage";
@@ -12,6 +12,7 @@ import CartPage from "./pages/Public/CartPage";
 import CheckoutPage from "./pages/Public/CheckoutPage";
 import OrderConfirmationPage from "./pages/Public/OrderConfirmationPage";
 import ProfilePage from "./pages/Public/ProfilePage";
+import NotFoundPage from "./pages/Public/NotFoundPage";
 
 // BrowserRouter y AuthProvider viven en main.jsx
 
@@ -40,6 +41,7 @@ export default function App() {
           />
           <Route path="/mi-perfil" element={<ProfilePage />} />
         </Route>
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* Administracion */}
@@ -47,7 +49,6 @@ export default function App() {
         <Route path="/admin/*" element={<AdminRoutes />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

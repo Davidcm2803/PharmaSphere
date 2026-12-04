@@ -5,10 +5,13 @@ import { ProductImage } from "../../components/layout/ProductCard";
 import { StatePanel } from "../../components/layout/ProductList";
 import { formatPrice } from "../../lib/format";
 import AddToCartButton from "../../components/layout/AddToCartButton";
+import NotFoundPage from "./NotFoundPage";
 
 export default function ProductDetailPage() {
   const { id } = useParams();
-  const { data: p, loading, error, retry } = useProduct(id);
+  const { data: p, loading, error, errorStatus, retry } = useProduct(id);
+
+  if (errorStatus === 404) return <NotFoundPage product />;
 
   const back = (
     <Link
