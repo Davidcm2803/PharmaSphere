@@ -8,7 +8,7 @@ export default function CategoriesPage() {
         Encuentra más rápido los productos que acompañan tu rutina de cuidado.
       </PageHeader>
       <div className="mx-auto max-w-[1536px] px-4 py-12 sm:px-6 lg:px-8">
-        <CategoryGrid />
+        <CategoryGrid compactOnMobile />
       </div>
     </>
   );

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Pill,
@@ -183,31 +184,40 @@ export default function Navbar() {
   const [showModal, setShowModal] = useState(false);
   const [query, setQuery] = useState("");
   const [dark, setDark] = useState(getInitialDark);
-  const [mobileOpenKey, setMobileOpenKey] = useState(null);
+  const [mobilePanel, setMobilePanel] = useState(null);
   const mobileTriggerRef = useRef(null);
   const mobileMenuRef = useRef(null);
+  const searchTriggerRef = useRef(null);
+  const searchPanelRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   const isStaff = STAFF_ROLES.includes(user?.rol);
-  const mobileOpen = mobileOpenKey === locationKey;
-  const closeMobileMenu = () => setMobileOpenKey(null);
+  const activePanel = mobilePanel?.key === locationKey ? mobilePanel.name : null;
+  const mobileOpen = activePanel === "navigation";
+  const mobileSearchOpen = activePanel === "search";
+  const closeMobilePanel = () => setMobilePanel(null);
+  const toggleMobilePanel = (name) =>
+    setMobilePanel(activePanel === name ? null : { name, key: locationKey });
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!activePanel) return;
+
+    const isSearch = activePanel === "search";
+    const trigger = isSearch ? searchTriggerRef.current : mobileTriggerRef.current;
+    const panel = isSearch ? searchPanelRef.current : mobileMenuRef.current;
 
     const handlePointerDown = ({ target }) => {
-      if (!mobileTriggerRef.current?.contains(target) && !mobileMenuRef.current?.contains(target)) {
-        setMobileOpenKey(null);
-      }
+      if (!trigger?.contains(target) && !panel?.contains(target)) setMobilePanel(null);
     };
     const handleEscape = (event) => {
       if (event.key !== "Escape") return;
-      setMobileOpenKey(null);
-      mobileTriggerRef.current?.focus();
+      setMobilePanel(null);
+      trigger?.focus();
     };
 
     const desktop = window.matchMedia("(min-width: 80rem)");
     const handleBreakpoint = ({ matches }) => {
-      if (matches) setMobileOpenKey(null);
+      if (matches) setMobilePanel(null);
     };
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -218,7 +228,7 @@ export default function Navbar() {
       document.removeEventListener("keydown", handleEscape);
       desktop.removeEventListener("change", handleBreakpoint);
     };
-  }, [mobileOpen]);
+  }, [activePanel]);
 
   // El modo oscuro vive solo mientras en este componente
   useEffect(() => {
@@ -235,7 +245,8 @@ export default function Navbar() {
     e.preventDefault();
     const q = query.trim();
     if (!q) return;
-    closeMobileMenu();
+    if (mobileSearchOpen) searchTriggerRef.current?.focus();
+    closeMobilePanel();
     navigate(`/shop?q=${encodeURIComponent(q)}`);
   };
 
@@ -249,35 +260,44 @@ export default function Navbar() {
     navigate("/");
   };
 
-  const searchForm = (
-    <form onSubmit={handleSearch} role="search" className="relative w-full">
-      <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-muted-foreground" />
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search medicines, vitamins, wellness..."
-        aria-label="Buscar productos"
-        className={cn(
-          "h-10 w-full rounded-lg border border-brand-border bg-brand-card pl-10 pr-4 text-sm",
-          "text-brand-foreground placeholder:text-brand-muted-foreground",
-          "transition-colors hover:border-brand-primary focus:border-brand-primary focus:outline-none",
-        )}
-      />
+  const searchForm = (mobile = false) => (
+    <form onSubmit={handleSearch} role="search" className="flex w-full gap-2">
+      <div className="relative min-w-0 flex-1">
+        <Search aria-hidden="true" className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-brand-muted-foreground" />
+        <input
+          ref={mobile ? searchInputRef : undefined}
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={mobile ? "Buscar productos" : "Search medicines, vitamins, wellness..."}
+          aria-label="Buscar productos"
+          className={cn(
+            "w-full min-w-0 rounded-lg border border-brand-border bg-brand-card pl-10 pr-3",
+            "text-brand-foreground placeholder:text-brand-muted-foreground",
+            "transition-colors hover:border-brand-primary focus:border-brand-primary focus:outline-none",
+            mobile ? "h-11 text-base" : "h-10 text-sm",
+          )}
+        />
+      </div>
+      {mobile && (
+        <button type="submit" className="h-11 shrink-0 rounded-lg bg-brand-accent px-3 text-sm font-semibold text-brand-accent-foreground transition-colors hover:bg-brand-primary/15 focus-visible:outline-2 focus-visible:outline-brand-ring">
+          Buscar
+        </button>
+      )}
     </form>
   );
 
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-brand-border bg-brand-background/95 backdrop-blur">
-        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-3 px-4 sm:gap-6 sm:px-6 lg:px-10 xl:h-[88px] 2xl:px-16">
+        <div className="mx-auto flex h-16 w-full max-w-[1600px] items-center gap-2 px-4 max-[359px]:px-3 sm:gap-6 sm:px-6 lg:px-10 xl:h-[88px] 2xl:px-16">
           {/* Logo */}
-          <Link to="/" className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-primary text-brand-primary-foreground xl:h-11 xl:w-11">
+          <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3 xl:shrink-0">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-primary text-brand-primary-foreground max-[359px]:size-9 xl:size-11">
               <Pill className="h-5 w-5 -rotate-45" />
             </span>
-            <span className="leading-tight">
-              <span className="block text-base font-bold text-brand-foreground">
+            <span className="min-w-0 leading-tight">
+              <span className="block truncate text-base font-bold text-brand-foreground max-[359px]:text-sm">
                 Pharma<span className="text-brand-primary">Sphere</span>
               </span>
               <span className="hidden text-[10px] font-semibold tracking-[0.2em] text-brand-muted-foreground sm:block">
@@ -298,10 +318,10 @@ export default function Navbar() {
           </nav>
 
           <div className="ml-auto hidden max-w-[480px] flex-1 xl:block">
-            {searchForm}
+            {searchForm()}
           </div>
 
-          <div className="ml-auto flex items-center gap-2 sm:gap-2.5 xl:ml-0">
+          <div className="ml-auto flex shrink-0 items-center gap-2 max-[359px]:gap-1 sm:gap-2.5 xl:ml-0">
             <div className="hidden items-center gap-2.5 xl:flex">
               {loading ? (
                 <div className="h-10 w-10 animate-pulse rounded-full bg-brand-muted" />
@@ -323,12 +343,35 @@ export default function Navbar() {
             </div>
 
             <button
+              ref={searchTriggerRef}
+              type="button"
+              aria-label={mobileSearchOpen ? "Cerrar buscador" : "Abrir buscador"}
+              aria-expanded={mobileSearchOpen}
+              aria-controls="mobile-search"
+              onClick={() => {
+                if (mobileSearchOpen) {
+                  closeMobilePanel();
+                  return;
+                }
+                flushSync(() => toggleMobilePanel("search"));
+                searchInputRef.current?.focus();
+              }}
+              className={cn(
+                outlineBtn,
+                "h-11 w-11 shrink-0 focus-visible:outline-2 focus-visible:outline-brand-ring max-[359px]:w-9 xl:hidden",
+                mobileSearchOpen && "border-brand-primary bg-brand-accent text-brand-accent-foreground",
+              )}
+            >
+              {mobileSearchOpen ? <X aria-hidden="true" className="size-5" /> : <Search aria-hidden="true" className="size-5" />}
+            </button>
+
+            <button
               onClick={() => setDark((d) => !d)}
               title={dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
               aria-label={
                 dark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"
               }
-              className={cn(outlineBtn, "h-10 w-10 shrink-0")}
+              className={cn(outlineBtn, "h-11 w-11 shrink-0 max-[359px]:w-9 xl:h-10 xl:w-10")}
             >
               {dark ? (
                 <Sun className="h-[18px] w-[18px]" />
@@ -351,11 +394,11 @@ export default function Navbar() {
             <button
               ref={mobileTriggerRef}
               type="button"
-              onClick={() => setMobileOpenKey(mobileOpen ? null : locationKey)}
+              onClick={() => toggleMobilePanel("navigation")}
               aria-label={mobileOpen ? "Cerrar menú de navegación" : "Abrir menú de navegación"}
               aria-expanded={mobileOpen}
               aria-controls="mobile-navigation"
-              className={cn(outlineBtn, "h-11 w-11 shrink-0 focus-visible:outline-2 focus-visible:outline-brand-ring xl:hidden")}
+              className={cn(outlineBtn, "h-11 w-11 shrink-0 focus-visible:outline-2 focus-visible:outline-brand-ring max-[359px]:w-9 xl:hidden")}
             >
               {mobileOpen ? <X aria-hidden="true" className="h-5 w-5" /> : <Menu aria-hidden="true" className="h-5 w-5" />}
             </button>
@@ -367,22 +410,22 @@ export default function Navbar() {
           id="mobile-navigation"
           aria-label="Navegación móvil"
           hidden={!mobileOpen}
-          className="absolute inset-x-0 top-full max-h-[calc(100dvh-7.25rem)] overflow-y-auto border-b border-brand-border bg-brand-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg sm:right-6 sm:left-auto sm:w-80 sm:rounded-b-xl sm:border-x xl:hidden"
+          className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-brand-border bg-brand-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg sm:right-6 sm:left-auto sm:w-80 sm:rounded-b-xl sm:border-x xl:hidden"
         >
-          <NavLink to="/" end onClick={closeMobileMenu} className={mobileItem}>
+          <NavLink to="/" end onClick={closeMobilePanel} className={mobileItem}>
             <Home aria-hidden="true" className="h-[18px] w-[18px]" />
             Inicio
           </NavLink>
 
           {NAV_LINKS.map(({ to, mobileLabel, icon: Icon }) => (
-            <NavLink key={to} to={to} onClick={closeMobileMenu} className={mobileItem}>
+            <NavLink key={to} to={to} onClick={closeMobilePanel} className={mobileItem}>
               <Icon aria-hidden="true" className="h-[18px] w-[18px]" />
               {mobileLabel}
             </NavLink>
           ))}
 
           <div className="mt-2 border-t border-brand-border pt-2">
-            <NavLink to="/cart" onClick={closeMobileMenu} className={mobileItem}>
+            <NavLink to="/cart" onClick={closeMobilePanel} className={mobileItem}>
               <ShoppingCart aria-hidden="true" className="h-[18px] w-[18px]" />
               Carrito
               {cartCount > 0 && (
@@ -393,14 +436,14 @@ export default function Navbar() {
             </NavLink>
 
             {user?.rol === "cliente" && (
-              <NavLink to="/mi-perfil" onClick={closeMobileMenu} className={mobileItem}>
+              <NavLink to="/mi-perfil" onClick={closeMobilePanel} className={mobileItem}>
                 <UserRound aria-hidden="true" className="h-[18px] w-[18px]" />
                 Mi perfil
               </NavLink>
             )}
 
             {isStaff && (
-              <NavLink to="/admin" onClick={closeMobileMenu} className={mobileItem}>
+              <NavLink to="/admin" onClick={closeMobilePanel} className={mobileItem}>
                 <LayoutDashboard aria-hidden="true" className="h-[18px] w-[18px]" />
                 Panel de administración
               </NavLink>
@@ -410,7 +453,7 @@ export default function Navbar() {
               <button
                 type="button"
                 onClick={() => {
-                  closeMobileMenu();
+                  closeMobilePanel();
                   if (user) handleLogout();
                   else setShowModal(true);
                 }}
@@ -423,7 +466,14 @@ export default function Navbar() {
           </div>
         </nav>
 
-        <div className="px-4 pb-3 sm:px-6 lg:px-10 xl:hidden">{searchForm}</div>
+        <div
+          ref={searchPanelRef}
+          id="mobile-search"
+          hidden={!mobileSearchOpen}
+          className="px-4 pb-3 sm:px-6 lg:px-10 xl:hidden"
+        >
+          {searchForm(true)}
+        </div>
       </header>
 
       {showModal && (
