@@ -204,6 +204,51 @@ def test_crear_como_cliente_devuelve_403(client, datos, token_cliente):
     assert crear(client, token_cliente, datos).status_code == 403
 
 
+def test_mis_recetas_solo_devuelve_las_del_usuario(client, admin, datos):
+    login = registrar_y_loguear(client).json()
+    headers = auth_header(login["access_token"])
+    cliente_id = login["user"]["id_cliente"]
+    ajena = crear(client, admin, datos, medico="Dra. Solano").json()
+    propia = crear(client, admin, datos, id_cliente=cliente_id, medico="Dra. Solano").json()
+    vencida = crear(
+        client, admin, datos, id_cliente=cliente_id, fecha=AYER.isoformat(),
+        vigencia_hasta=AYER.isoformat(),
+    ).json()
+
+    resp = client.get(
+        "/api/recipes/me", headers=headers,
+        params={"id_cliente": datos["id_cliente"], "estado": "vigente", "page_size": 1},
+    )
+    assert resp.status_code == 200
+    assert resp.headers["cache-control"] == "no-store"
+    assert ids(resp) == {propia["id_receta"]}
+    assert resp.json()["total"] == 1
+    assert "cliente_cedula" not in resp.json()["items"][0]
+
+    segunda = client.get(
+        "/api/recipes/me", headers=headers, params={"page": 2, "page_size": 1}
+    )
+    assert segunda.status_code == 200
+    assert segunda.json()["total"] == 2
+    assert ids(segunda) == {vencida["id_receta"]}
+    assert segunda.json()["items"][0]["estado"] == "vencida"
+    assert client.get(f"/api/recipes/{ajena['id_receta']}", headers=headers).status_code == 403
+
+    por_profesional = client.get("/api/recipes/me", headers=headers, params={"q": "SOLANO"})
+    assert ids(por_profesional) == {propia["id_receta"]}
+    por_producto = client.get("/api/recipes/me", headers=headers, params={"q": "amoxicilina"})
+    assert ids(por_producto) == {propia["id_receta"], vencida["id_receta"]}
+
+
+def test_mis_recetas_requiere_sesion_de_cliente(client, admin, token_cliente):
+    assert client.get("/api/recipes/me").status_code == 401
+    assert client.get("/api/recipes/me", headers=auth_header(admin)).status_code == 403
+    resp = client.get("/api/recipes/me", headers=auth_header(token_cliente))
+    assert resp.status_code == 200
+    assert resp.json()["items"] == []
+    assert resp.json()["total"] == 0
+
+
 # Listar y filtrar
 @pytest.fixture()
 def recetas(client, admin, datos):

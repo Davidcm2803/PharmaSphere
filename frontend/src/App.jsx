@@ -28,6 +28,8 @@ export default function App() {
         <Route path="/wellness" element={<WellnessPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="/cart" element={<CartPage />} />
+        <Route path="/recetas" element={<Navigate to="/recipes" replace />} />
+        <Route path="/mis-recetas" element={<Navigate to="/recipes" replace />} />
 
         {/* Rutas exclusivas de clientes autenticados */}
         <Route element={<ProtectedRoute roles={["cliente"]} />}>
@@ -39,7 +41,11 @@ export default function App() {
             path="/mis-pedidos"
             element={<Navigate to="/mi-perfil?seccion=pedidos" replace />}
           />
+        </Route>
+
+        <Route element={<ProtectedRoute roles={["cliente"]} promptLogin />}>
           <Route path="/mi-perfil" element={<ProfilePage />} />
+          <Route path="/recipes" element={<ProfilePage section="recetas" />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Route>

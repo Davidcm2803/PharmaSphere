@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.dependencies.auth_dependencies import require_role
 from app.models.user_model import Usuario
-from app.schemas.recipe_schema import RecipeCreate, RecipeOut, RecipeState, RecipeUpdate
+from app.schemas.recipe_schema import MyRecipeOut, RecipeCreate, RecipeOut, RecipeState, RecipeUpdate
 from app.services import recipe_service
 from app.utils.pagination import Page, PageParams, build_page, get_page_params
 
@@ -63,6 +63,28 @@ def create_recipe(
     except recipe_service.InvalidRecipeError as exc:
         raise _http_error(exc) from None
     return recipe_service.get_recipe_out(db, receta.id_receta)
+
+
+@router.get("/me", response_model=Page[MyRecipeOut], summary="Mis recetas")
+def list_my_recipes(
+    response: Response,
+    q: Optional[str] = Query(None, max_length=150, description="Medicamento o profesional"),
+    estado: Optional[RecipeState] = None,
+    params: PageParams = Depends(get_page_params),
+    db: Session = Depends(get_db),
+    user: Usuario = Depends(require_role("cliente")),
+):
+    if user.id_cliente is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No se encontró tu perfil de cliente",
+        )
+
+    items, total = recipe_service.list_recipes(
+        db, id_cliente=user.id_cliente, estado=estado, q=q, params=params
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return build_page(items, total, params)
 
 
 @router.get("/{id_receta}", response_model=RecipeOut)

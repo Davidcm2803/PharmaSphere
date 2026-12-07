@@ -54,6 +54,7 @@ export const ENDPOINTS = {
   SALES_COUNTER: "/sales/mostrador", // POST venta del POS (admin/empleado)
   CUSTOMERS: "/customers", // GET lista (?q, ?cedula) | POST | /{id}: GET, PUT
   RECIPES: "/recipes", // GET lista | POST | /{id}: GET, PUT
+  RECIPES_ME: "/recipes/me",
 
   // Reportes (solo admin)
   REPORTS_SUMMARY: "/reports/summary", // GET KPIs
