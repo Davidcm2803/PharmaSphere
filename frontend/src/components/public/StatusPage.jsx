@@ -14,11 +14,13 @@ export default function StatusPage({ title, description, code, icon: Icon, actio
     transition: { duration: reduceMotion ? 0 : 0.45, delay: reduceMotion ? 0 : delay, ease: "easeOut" },
   });
   const ActionIcon = action.icon;
+  const actionIconClass = centerActions ? "size-4 shrink-0 max-[359px]:hidden" : "size-4";
+  const compactAction = centerActions ? "max-sm:gap-1 max-sm:px-2" : "";
   const actionContent = (
     <>
-      <ActionIcon aria-hidden="true" className="size-4" />
+      <ActionIcon aria-hidden="true" className={actionIconClass} />
       {action.label}
-      <ArrowRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" />
+      <ArrowRight aria-hidden="true" className={`size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 ${centerActions ? "max-sm:hidden" : ""}`} />
     </>
   );
 
@@ -69,18 +71,20 @@ export default function StatusPage({ title, description, code, icon: Icon, actio
 
           <motion.div
             {...reveal(0.18)}
-            className={`mt-6 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center ${centerActions ? "" : "lg:justify-start"}`}
+            className={`mt-6 gap-2 ${centerActions
+              ? "grid grid-cols-2 text-center sm:mx-auto sm:w-fit"
+              : "flex flex-col sm:flex-row sm:flex-wrap sm:justify-center lg:justify-start"}`}
           >
             {action.to ? (
-              <Link to={action.to} className={primaryClass}>{actionContent}</Link>
+              <Link to={action.to} className={`${primaryClass} ${compactAction}`}>{actionContent}</Link>
             ) : (
-              <button type="button" onClick={action.onClick} className={primaryClass}>{actionContent}</button>
+              <button type="button" onClick={action.onClick} className={`${primaryClass} ${compactAction}`}>{actionContent}</button>
             )}
             <Link
               to="/"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-border bg-brand-card px-4 py-2.5 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ring"
+              className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-brand-border bg-brand-card px-4 py-2.5 text-sm font-semibold text-brand-foreground transition-colors hover:bg-brand-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-ring ${compactAction}`}
             >
-              <Home aria-hidden="true" className="size-4" />
+              <Home aria-hidden="true" className={actionIconClass} />
               Volver al inicio
             </Link>
           </motion.div>
