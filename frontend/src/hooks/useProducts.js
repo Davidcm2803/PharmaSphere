@@ -16,7 +16,7 @@ function useAsync(fn, key) {
     let cancelled = false;
     fn()
       .then((data) => !cancelled && setResult({ key: requestKey, data, error: null }))
-      .catch((err) => !cancelled && setResult({ key: requestKey, data: null, error: err.message }));
+      .catch((err) => !cancelled && setResult({ key: requestKey, data: null, error: err }));
     return () => {
       cancelled = true;
     };
@@ -28,7 +28,8 @@ function useAsync(fn, key) {
   return {
     data: result.data,
     loading,
-    error: loading ? null : result.error,
+    error: loading ? null : result.error?.message ?? null,
+    errorStatus: loading ? null : result.error?.status ?? null,
     retry: () => setAttempt((n) => n + 1),
   };
 }

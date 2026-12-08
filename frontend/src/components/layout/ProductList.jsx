@@ -1,11 +1,12 @@
 import { AlertTriangle, SearchX } from "lucide-react";
 import ProductCard from "./ProductCard";
+import { cn } from "../../lib/utils";
 
 export const GRID = "grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5";
 
-export function StatePanel({ icon: Icon, title, text, action, onClick }) {
+export function StatePanel({ icon: Icon, title, text, action, onClick, className }) {
   return (
-    <div className="flex flex-col items-center rounded-2xl border border-dashed border-brand-border px-6 py-16 text-center">
+    <div className={cn("flex flex-col items-center rounded-2xl border border-dashed border-brand-border px-6 py-16 text-center", className)}>
       <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-accent text-brand-accent-foreground">
         <Icon className="h-6 w-6" />
       </span>

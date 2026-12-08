@@ -54,6 +54,7 @@ export const ENDPOINTS = {
   SALES_COUNTER: "/sales/mostrador", // POST venta del POS (admin/empleado)
   CUSTOMERS: "/customers", // GET lista (?q, ?cedula) | POST | /{id}: GET, PUT
   RECIPES: "/recipes", // GET lista | POST | /{id}: GET, PUT
+  RECIPES_ME: "/recipes/me",
 
   // Reportes (solo admin)
   REPORTS_SUMMARY: "/reports/summary", // GET KPIs
@@ -72,6 +73,47 @@ export const getToken = () => localStorage.getItem(TOKEN_KEY);
 export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
 export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
 
+export const CONNECTION_ERROR_MESSAGE = "No pudimos conectarnos. Inténtalo de nuevo en unos momentos.";
+const SERVER_ERROR_MESSAGE = "El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.";
+const CLIENT_ERROR_MESSAGES = {
+  401: "Inicia sesión para continuar.",
+  403: "No tienes permiso para realizar esta acción.",
+  404: "No encontramos lo que buscabas.",
+  429: "Hay demasiadas solicitudes. Inténtalo de nuevo en unos momentos.",
+};
+
+export class ApiError extends Error {
+  constructor(message, { status, details, cause } = {}) {
+    super(message, { cause });
+    this.name = "ApiError";
+    this.status = status;
+    this.details = details;
+  }
+}
+
+async function request(path, options, fallback) {
+  let response;
+  try {
+    response = await fetch(`${API_URL}${path}`, options);
+  } catch (cause) {
+    throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
+  }
+
+  if (response.ok) return response;
+
+  const { status } = response;
+  if (status >= 500) throw new ApiError(SERVER_ERROR_MESSAGE, { status });
+
+  const data = await response.json().catch(() => null);
+  const fromApi = data?.success === false && data.status_code === status;
+  const message = fromApi && typeof data.message === "string" ? data.message.trim() : "";
+  const publicMessage = message && !(/\bHTTP\b|^[45]\d{2}\b/i.test(message))
+    ? message
+    : CLIENT_ERROR_MESSAGES[status] ?? fallback;
+
+  throw new ApiError(publicMessage, { status, details: fromApi ? data.details : undefined });
+}
+
 export async function apiFetch(
   path,
   { method = "GET", body, auth = true } = {},
@@ -81,39 +123,27 @@ export async function apiFetch(
   const token = getToken();
   if (auth && token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_URL}${path}`, {
+  const response = await request(path, {
     method,
     headers,
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+  }, "No pudimos completar la solicitud.");
+
+  if (response.status === 204 || response.status === 205) return null;
+  return response.json().catch((cause) => {
+    throw new ApiError(SERVER_ERROR_MESSAGE, { status: response.status, cause });
   });
-
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    // El backend siempre responde { success, status_code, message, details }
-    const error = new Error(
-      data?.message ?? "Error de conexión con el servidor",
-    );
-    error.status = res.status;
-    error.details = data?.details;
-    throw error;
-  }
-
-  return data;
 }
 
 export async function apiDownload(path, filename) {
   const token = getToken();
-  const res = await fetch(`${API_URL}${path}`, {
+  const response = await request(path, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
+  }, "No pudimos descargar el archivo.");
+  const blob = await response.blob().catch((cause) => {
+    throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    const error = new Error(data?.message ?? "No se pudo descargar el archivo");
-    error.status = res.status;
-    throw error;
-  }
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;

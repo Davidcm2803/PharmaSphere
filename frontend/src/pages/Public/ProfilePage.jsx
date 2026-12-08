@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import {
   UserRound,
   Mail,
@@ -6,12 +6,14 @@ import {
   IdCard,
   MapPin,
   Package,
+  ClipboardList,
   ShieldCheck,
   Headset,
   ChevronLeft,
 } from "lucide-react";
 import { useMyProfile } from "../../hooks/useCustomer";
 import MyOrdersContent from "../../components/public/MyOrdersContent";
+import MyRecipesContent from "../../components/public/MyRecipesContent";
 
 const CARDS = [
   {
@@ -19,6 +21,12 @@ const CARDS = [
     icon: Package,
     title: "Tus pedidos",
     description: "Consulta el historial, el estado y el detalle de tus compras.",
+  },
+  {
+    id: "recetas",
+    icon: ClipboardList,
+    title: "Mis recetas",
+    description: "Consulta el detalle y la vigencia de tus recetas registradas.",
   },
   {
     id: "datos",
@@ -42,6 +50,7 @@ const CARDS = [
 
 const SECTION_TITLES = {
   pedidos: "Tus pedidos",
+  recetas: "Mis recetas",
   datos: "Tus datos",
   direccion: "Tu dirección",
   ayuda: "Servicio al cliente",
@@ -149,15 +158,18 @@ function AyudaSection() {
   );
 }
 
-export default function ProfilePage() {
+export default function ProfilePage({ section }) {
   const { profile, loading, error, refetch } = useMyProfile();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
 
   const seccion = params.get("seccion");
-  const activa = SECTION_TITLES[seccion] ? seccion : null;
+  const activa = section ?? (Object.hasOwn(SECTION_TITLES, seccion) ? seccion : null);
 
-  const abrir = (id) => setParams({ seccion: id });
-  const volver = () => setParams({});
+  const abrir = (id) => id === "recetas" ? navigate("/recipes") : setParams({ seccion: id });
+  const volver = () => section ? navigate("/mi-perfil") : setParams({});
+
+  if (!section && seccion === "recetas") return <Navigate to="/recipes" replace />;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
@@ -194,6 +206,7 @@ export default function ProfilePage() {
           </h1>
 
           {activa === "pedidos" && <MyOrdersContent />}
+          {activa === "recetas" && <MyRecipesContent />}
 
           {activa === "datos" && (
             <ProfileStatus loading={loading} error={error} refetch={refetch}>

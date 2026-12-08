@@ -4,9 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { useAuth } from "./AuthContext";
+import { mergeCartItems } from "../lib/cartItems";
 
 // Clave vieja (un solo carrito para todos). Se borra: mezclaba los carritos de distintas cuentas
 const LEGACY_CART_KEY = "pharmasphere_cart";
@@ -37,11 +39,20 @@ export function CartProvider({ children }) {
   // Dueño actual del carrito. "pending" = todavía no sabemos quién es (se está validando el token)
   const owner = loading ? "pending" : user ? `u${user.id_usuario}` : "guest";
 
-  // El estado guarda de quién son los items: así nunca se mezclan al cambiar de cuenta
+  // Solo el inicio de sesión de un cliente transfiere el carrito de invitado.
   const [cart, setCart] = useState(() => ({ owner, items: loadCart(owner) }));
+  const completedTransfer = useRef(null);
   if (cart.owner !== owner) {
-    // Cambió la cuenta (login, logout o cambio de usuario): carga el carrito de la cuenta nueva
-    setCart({ owner, items: loadCart(owner) });
+    const accountItems = loadCart(owner);
+    if (cart.owner === "guest" && user?.rol === "cliente" && !loading && cart.items.length > 0) {
+      setCart({
+        owner,
+        items: mergeCartItems(accountItems, cart.items),
+        guestTransfer: { snapshot: JSON.stringify(cart.items) },
+      });
+    } else {
+      setCart({ owner, items: accountItems });
+    }
   }
   const items = useMemo(
     () => (cart.owner === owner ? cart.items : []),
@@ -53,6 +64,13 @@ export function CartProvider({ children }) {
     if (cart.owner === "pending") return;
     try {
       localStorage.setItem(cartKey(cart.owner), JSON.stringify(cart.items));
+      if (cart.guestTransfer && completedTransfer.current !== cart.guestTransfer) {
+        // Borra el carrito de invitado después de guardar la cuenta y solo si nadie lo cambió.
+        if (localStorage.getItem(cartKey("guest")) === cart.guestTransfer.snapshot) {
+          localStorage.removeItem(cartKey("guest"));
+        }
+        completedTransfer.current = cart.guestTransfer;
+      }
     } catch {
       // localStorage no disponible: el carrito solo vive en esta sesión
     }

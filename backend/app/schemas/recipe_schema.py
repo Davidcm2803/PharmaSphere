@@ -58,13 +58,10 @@ class RecipeUpdate(BaseModel):
     _archivo = field_validator("archivo_url", mode="before")(_check_archivo)
 
 
-class RecipeOut(BaseModel):
+class MyRecipeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id_receta: int
-    id_cliente: int
-    cliente_nombre: str
-    cliente_cedula: Optional[str] = None
     id_producto: int
     producto_nombre: str
     cantidad: int
@@ -75,3 +72,9 @@ class RecipeOut(BaseModel):
     estado: RecipeState
     archivo_url: Optional[str] = None
     id_venta: Optional[int] = None
+
+
+class RecipeOut(MyRecipeOut):
+    id_cliente: int
+    cliente_nombre: str
+    cliente_cedula: Optional[str] = None

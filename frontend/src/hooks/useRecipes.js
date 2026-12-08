@@ -8,6 +8,9 @@ import { buildQuery } from "../lib/query";
 export const useRecipes = (params) =>
   useFetch(`${ENDPOINTS.RECIPES}${buildQuery(params)}`);
 
+export const useMyRecipes = (params) =>
+  useFetch(`${ENDPOINTS.RECIPES_ME}${buildQuery(params)}`);
+
 // Recetas vigentes de un cliente (punto de venta). Sin cédula no pide nada
 export const useActiveRecipes = (cedula) =>
   useFetch(

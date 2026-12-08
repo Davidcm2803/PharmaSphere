@@ -104,6 +104,7 @@ def list_recipes(
     cedula: Optional[str] = None,
     id_producto: Optional[int] = None,
     estado: Optional[RecipeState] = None,
+    q: Optional[str] = None,
     solo_vigentes: bool = False,
     params: PageParams,
     hoy: Optional[date] = None,
@@ -116,6 +117,13 @@ def list_recipes(
         stmt = stmt.where(Cliente.cedula == cedula.strip())
     if id_producto is not None:
         stmt = stmt.where(Receta.id_producto == id_producto)
+    if q and (termino := q.strip()):
+        stmt = stmt.where(
+            or_(
+                Producto.nombre.icontains(termino, autoescape=True),
+                Receta.medico.icontains(termino, autoescape=True),
+            )
+        )
     if solo_vigentes:
         stmt = stmt.where(_cond_vigente(hoy))
     elif estado == RecipeState.vigente:
