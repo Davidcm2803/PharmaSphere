@@ -1,10 +1,11 @@
-﻿from datetime import date
+from datetime import date
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status, Request
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import limiter
 from app.db.session import get_db
 from app.dependencies.auth_dependencies import require_role
 from app.models.user_model import Usuario
@@ -101,7 +102,9 @@ def get_sale(
 
 # Compra online del cliente logueado.
 @router.post("", response_model=SaleOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("30/minute")
 def create_sale(
+    request: Request,
     data: SaleCreate,
     db: Session = Depends(get_db),
     user: Usuario = Depends(require_role("cliente")),
@@ -115,7 +118,9 @@ def create_sale(
 
 # Venta en el mostrador (punto de venta del panel)
 @router.post("/mostrador", response_model=SaleAdminOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("30/minute")
 def create_counter_sale(
+    request: Request,
     data: SaleCounterCreate,
     db: Session = Depends(get_db),
     user: Usuario = Depends(require_role("admin", "empleado")),

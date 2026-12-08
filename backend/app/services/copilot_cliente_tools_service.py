@@ -4,6 +4,8 @@ from typing import Any, Callable, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.rag.retriever import BuscadorNoDisponibleError
+
 from app.services import directory_service, rag_service, support_ticket_service
 
 logger = logging.getLogger(__name__)
@@ -164,6 +166,8 @@ def ejecutar(ctx: Contexto, nombre: str, args: dict) -> Resultado:
         return {"error": f"La herramienta «{nombre}» no existe"}, []
     try:
         return herramienta.funcion(ctx, args)
+    except BuscadorNoDisponibleError:
+        raise
     except (ArgumentoInvalidoError, rag_service.BusquedaError) as exc:
         return {"error": str(exc)}, []
     except Exception:

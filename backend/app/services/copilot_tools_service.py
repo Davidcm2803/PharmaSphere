@@ -6,6 +6,7 @@ from typing import Any, Callable, List, Optional, Tuple
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.rag.retriever import BuscadorNoDisponibleError
 from app.services import (
     copilot_actions_service,
     directory_service,
@@ -786,6 +787,8 @@ def ejecutar(ctx: Contexto, nombre: str, args: dict) -> Resultado:
         return {"error": "Esta consulta solo está disponible para administradores"}, []
     try:
         return herramienta.funcion(ctx, args)
+    except BuscadorNoDisponibleError:
+        raise
     except (ArgumentoInvalidoError, rag_service.BusquedaError) as exc:
         return {"error": str(exc)}, []
     except Exception:
