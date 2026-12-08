@@ -1,4 +1,5 @@
-﻿import { Navigate, Route, Routes } from "react-router-dom";
+﻿import { useEffect } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
 import PublicLayout from "./components/public/PublicLayout";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
 import AdminRoutes from "./pages/admin/AdminRoutes";
@@ -14,9 +15,22 @@ import OrderConfirmationPage from "./pages/Public/OrderConfirmationPage";
 import ProfilePage from "./pages/Public/ProfilePage";
 import NotFoundPage from "./pages/Public/NotFoundPage";
 
-// BrowserRouter y AuthProvider viven en main.jsx
+const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8010").replace(/\/api\/?$/, "");
 
 export default function App() {
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch(`${API_URL}/health`, {
+      method: "GET",
+      signal: controller.signal,
+      priority: "low",
+    }).catch(() => {});
+
+    return () => controller.abort();
+  }, []);
+
   return (
     <Routes>
       {/* Sitio publico */}
