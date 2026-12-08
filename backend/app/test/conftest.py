@@ -36,6 +36,7 @@ def _apuntar_a_base_de_pruebas() -> URL:
     os.environ["DATABASE_URL"] = url
     settings.cache_prefix = "pstest:"
     os.environ["CACHE_PREFIX"] = "pstest:"
+    settings.rate_limit_enabled = False
     return destino
 
 

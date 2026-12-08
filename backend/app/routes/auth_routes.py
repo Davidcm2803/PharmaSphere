@@ -1,8 +1,9 @@
-﻿from typing import List
+from typing import List
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import limiter
 from app.db.session import get_db
 from app.dependencies.auth_dependencies import get_current_user, require_role
 from app.models.user_model import Usuario
@@ -36,7 +37,8 @@ def register(data: UserRegister, db: Session = Depends(get_db)):
 
 #Login local con correo y contrasena (admin y empleados creados sin Firebase)
 @router.post("/login", response_model=TokenOut)
-def login(data: UserLogin, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def login(request: Request, data: UserLogin, db: Session = Depends(get_db)):
     user = auth_service.authenticate_user(db, data.correo, data.password)
     if user is None:
         raise HTTPException(
@@ -44,11 +46,13 @@ def login(data: UserLogin, db: Session = Depends(get_db)):
             detail="Correo o contraseña incorrectos",
             headers={"WWW-Authenticate": "Bearer"},
         )
+    request.state.usuario_id = user.id_usuario
     return TokenOut(access_token=auth_service.create_access_token(user), user=user)
 
 #Intercambia un idToken de Firebase por el JWT propio de la app
 @router.post("/firebase", response_model=TokenOut)
-def firebase_login(data: FirebaseLogin, db: Session = Depends(get_db)):
+@limiter.limit("10/minute")
+def firebase_login(request: Request, data: FirebaseLogin, db: Session = Depends(get_db)):
     try:
         claims = firebase_service.verify_firebase_token(data.id_token)
     except firebase_service.InvalidFirebaseToken:
@@ -68,6 +72,7 @@ def firebase_login(data: FirebaseLogin, db: Session = Depends(get_db)):
             status_code=status.HTTP_403_FORBIDDEN, detail="Usuario deshabilitado"
         )
 
+    request.state.usuario_id = user.id_usuario
     return TokenOut(access_token=auth_service.create_access_token(user), user=user)
 
 

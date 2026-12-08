@@ -1,4 +1,4 @@
-﻿import { useEffect } from "react";
+import { useEffect } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import PublicLayout from "./components/public/PublicLayout";
 import ProtectedRoute from "./components/auth/ProtectedRoute";

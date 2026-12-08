@@ -11,6 +11,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core import cache
 from app.core.config import settings
+from app.core.logger import LoggingMiddleware, configurar_logger
+from app.core.rate_limit import limiter
 from app.db.base import Base
 from app.db.session import engine, SessionLocal
 from app.middlewares.auth_middleware import AuthMiddleware
@@ -427,9 +429,12 @@ def custom_openapi():
 
 app.openapi = custom_openapi
 
+configurar_logger()
+app.state.limiter = limiter
 register_exception_handlers(app)
 
 app.add_middleware(AuthMiddleware)
+app.add_middleware(LoggingMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -560,8 +565,13 @@ app.include_router(
     description="Comprueba que la API está funcionando y devuelve información del entorno.",
 )
 def health_check():
+    try:
+        redis_ok = cache.ping()
+    except Exception:
+        redis_ok = False
+
     return {
         "status": "ok",
         "environment": settings.environment,
-        "cache": cache.ping(),
+        "cache": redis_ok,
     }
