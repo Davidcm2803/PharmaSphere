@@ -1,15 +1,33 @@
 import { Link, useParams } from "react-router-dom";
-import { AlertTriangle, ArrowLeft, TriangleAlert } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  TriangleAlert,
+} from "lucide-react";
 import { useProduct } from "../../hooks/useProducts";
 import { ProductImage } from "../../components/layout/ProductCard";
 import { StatePanel } from "../../components/layout/ProductList";
 import { formatPrice } from "../../lib/format";
 import AddToCartButton from "../../components/layout/AddToCartButton";
 import NotFoundPage from "./NotFoundPage";
+import { useAuth } from "../../context/AuthContext";
+import { useMyRxRecipes } from "../../hooks/useRecipes";
+import { estadoReceta, itemsDe } from "../../lib/recipes";
 
 export default function ProductDetailPage() {
   const { id } = useParams();
   const { data: p, loading, error, errorStatus, retry } = useProduct(id);
+  const { user } = useAuth();
+  const { data: recetasData } = useMyRxRecipes(
+    user?.rol === "cliente" && Boolean(p?.requiere_receta),
+  );
+  // Estado de la receta del cliente para ESTE medicamento (null si no la pide)
+  const rx = p?.requiere_receta
+    ? estadoReceta(itemsDe(recetasData), p.id_producto)
+    : null;
+  const bloqueado = Boolean(p?.requiere_receta) && !rx?.vigente;
 
   if (errorStatus === 404) return <NotFoundPage product />;
 
@@ -80,7 +98,43 @@ export default function ProductDetailPage() {
               </p>
             )}
 
-            {p.requiere_receta && (
+            {p.requiere_receta && rx?.vigente && (
+              <div
+                role="note"
+                className="mt-6 flex gap-3 rounded-2xl border border-brand-success/30 bg-brand-success-soft p-4 text-brand-success"
+              >
+                <CheckCircle2 className="h-6 w-6 shrink-0" />
+                <div>
+                  <p className="font-semibold">
+                    Tienes una receta aprobada para este medicamento
+                  </p>
+                  <p className="mt-1 text-sm">
+                    Te quedan {rx.vigente.disponible} de {rx.vigente.cantidad} unidad(es) autorizadas
+                    {rx.vigente.vigencia_hasta
+                      ? ` · vigente hasta ${rx.vigente.vigencia_hasta}`
+                      : ""}
+                    .
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {p.requiere_receta && !rx?.vigente && rx?.pendiente && (
+              <div
+                role="note"
+                className="mt-6 flex gap-3 rounded-2xl border border-brand-border bg-brand-muted p-4 text-brand-foreground"
+              >
+                <Clock className="h-6 w-6 shrink-0" />
+                <div>
+                  <p className="font-semibold">Tu receta está en revisión</p>
+                  <p className="mt-1 text-sm">
+                    Cuando un farmacéutico la apruebe podrás comprarlo aquí.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {p.requiere_receta && !rx?.vigente && !rx?.pendiente && (
               <div
                 role="note"
                 className="mt-6 flex gap-3 rounded-2xl border border-brand-warning/30 bg-brand-warning-soft p-4 text-brand-warning"
@@ -90,10 +144,18 @@ export default function ProductDetailPage() {
                   <p className="font-semibold">
                     Este medicamento requiere receta médica
                   </p>
+                  {rx?.rechazada && (
+                    <p className="mt-1 text-sm font-semibold">
+                      Tu última receta fue rechazada: {rx.rechazada.motivo_rechazo}
+                    </p>
+                  )}
                   <p className="mt-1 text-sm">
-                    Presenta una receta válida al retirar o recibir tu pedido.
-                    La compra queda sujeta a validación farmacéutica.
+                    Sube una foto o PDF de tu receta. Cuando un farmacéutico la
+                    apruebe, podrás comprarlo en línea.
                   </p>
+                  <Link to="/recipes" className="mt-3 inline-flex text-sm font-semibold underline">
+                    Subir mi receta
+                  </Link>
                 </div>
               </div>
             )}
@@ -101,6 +163,8 @@ export default function ProductDetailPage() {
             <AddToCartButton
               product={p}
               showQuantity
+              maxCantidad={p.requiere_receta ? rx?.vigente?.disponible : undefined}
+              disabled={bloqueado}
               className="mt-8 w-full sm:w-auto sm:min-w-[380px]"
             />
 

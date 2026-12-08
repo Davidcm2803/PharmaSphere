@@ -1,9 +1,10 @@
 import { useRef, useState } from "react";
 import * as Select from "@radix-ui/react-select";
-import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ExternalLink, Stethoscope } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ExternalLink, Stethoscope, Upload } from "lucide-react";
 import { assetUrl } from "../../config/api";
 import useDebouncedValue from "../../hooks/useDebouncedValue";
-import { useMyRecipes } from "../../hooks/useRecipes";
+import { useMyRecipes, useRxProducts, useUploadRecipe } from "../../hooks/useRecipes";
+import { openMyRecipeFile } from "../../services/recipeService";
 import { formatDate } from "../../lib/query";
 import Alert from "../ui/Alert";
 import Badge from "../ui/Badge";
@@ -13,9 +14,11 @@ import Modal from "../ui/Modal";
 import Spinner from "../ui/Spinner";
 
 const STATUSES = {
+  pendiente: { label: "En revisión", filter: "En revisión", variant: "warning" },
   vigente: { label: "Vigente", filter: "Vigentes", variant: "success" },
   usada: { label: "Usada", filter: "Usadas", variant: "neutral" },
   vencida: { label: "Vencida", filter: "Vencidas", variant: "danger" },
+  rechazada: { label: "Rechazada", filter: "Rechazadas", variant: "danger" },
 };
 
 const FILTERS = [
@@ -107,6 +110,17 @@ function RecipeCard({ recipe, onOpen }) {
         </div>
       </dl>
 
+      {recipe.estado === "rechazada" && recipe.motivo_rechazo && (
+        <p className="mb-4 rounded-lg bg-brand-danger-soft px-3 py-2 text-sm text-brand-danger">
+          Motivo: {recipe.motivo_rechazo}
+        </p>
+      )}
+      {recipe.estado === "pendiente" && (
+        <p className="mb-4 text-sm text-brand-muted-foreground">
+          Un farmacéutico la revisará pronto. Aquí verás el resultado.
+        </p>
+      )}
+
       <Button
         type="button"
         className="w-full"
@@ -117,6 +131,33 @@ function RecipeCard({ recipe, onOpen }) {
         Ver detalles
       </Button>
     </li>
+  );
+}
+
+function OpenFileButton({ id }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function open() {
+    setBusy(true);
+    setError("");
+    try {
+      await openMyRecipeFile(id);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      {error && <span role="alert" className="text-sm text-brand-danger">{error}</span>}
+      <Button type="button" variant="outline" loading={busy} onClick={open}>
+        Ver archivo
+        <ExternalLink aria-hidden="true" className="h-4 w-4" />
+      </Button>
+    </>
   );
 }
 
@@ -136,7 +177,7 @@ function RecipeDetails({ recipe, onClose }) {
       scrollable
       onClose={onClose}
       title="Detalle de receta"
-      footer={fileUrl && (
+      footer={recipe.tiene_archivo ? <OpenFileButton id={recipe.id_receta} /> : fileUrl && (
         <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-brand-primary-dark underline">
           Ver adjunto (nueva pestaña)
           <ExternalLink aria-hidden="true" className="h-4 w-4" />
@@ -152,6 +193,11 @@ function RecipeDetails({ recipe, onClose }) {
           </div>
         ))}
       </dl>
+      {recipe.estado === "rechazada" && recipe.motivo_rechazo && (
+        <div className="mt-6">
+          <Alert type="error">Motivo del rechazo: {recipe.motivo_rechazo}</Alert>
+        </div>
+      )}
       <section className="mt-6">
         <h3 className="mb-3 text-sm font-semibold uppercase tracking-wide text-brand-muted-foreground">
           Medicamento
@@ -168,6 +214,124 @@ function RecipeDetails({ recipe, onClose }) {
         </div>
       </section>
     </Modal>
+  );
+}
+
+const MAX_FILE_MB = 5;
+const FILE_TYPES = ["image/jpeg", "image/png", "application/pdf"];
+const FIELD_CLASS =
+  "h-11 w-full rounded-lg border border-brand-input bg-brand-card px-3 text-sm text-brand-foreground outline-none transition focus:ring-2 focus:ring-brand-ring";
+
+function UploadRecipeForm({ onUploaded }) {
+  const { data: rx } = useRxProducts();
+  const { run, submitting, error } = useUploadRecipe();
+  const [producto, setProducto] = useState("");
+  const [cantidad, setCantidad] = useState(1);
+  const [archivo, setArchivo] = useState(null);
+  const [fileError, setFileError] = useState("");
+  const [done, setDone] = useState(false);
+  const fileInput = useRef(null);
+  const productos = Array.isArray(rx) ? rx : rx?.items ?? [];
+
+  function pickFile(event) {
+    const file = event.target.files?.[0] ?? null;
+    setDone(false);
+    setFileError("");
+    setArchivo(null);
+    if (!file) return;
+    if (!FILE_TYPES.includes(file.type)) {
+      setFileError("Solo se aceptan archivos JPG, PNG o PDF.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      setFileError(`El archivo supera el máximo de ${MAX_FILE_MB} MB.`);
+      event.target.value = "";
+      return;
+    }
+    setArchivo(file);
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setDone(false);
+    const result = await run({ id_producto: Number(producto), cantidad: Number(cantidad), archivo });
+    if (!result) return;
+    setDone(true);
+    setProducto("");
+    setCantidad(1);
+    setArchivo(null);
+    if (fileInput.current) fileInput.current.value = "";
+    onUploaded();
+  }
+
+  return (
+    <form
+      aria-label="Subir receta"
+      onSubmit={submit}
+      className="rounded-xl border border-brand-border bg-brand-card p-5"
+    >
+      <div className="flex items-center gap-2">
+        <Upload aria-hidden="true" className="h-5 w-5 text-brand-primary" />
+        <h2 className="text-lg font-semibold text-brand-foreground">Subir una receta</h2>
+      </div>
+      <p className="mt-1 text-sm text-brand-muted-foreground">
+        Foto o PDF (JPG, PNG o PDF, máximo {MAX_FILE_MB} MB). Un farmacéutico la revisará
+        antes de que puedas comprar el medicamento.
+      </p>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(0,2fr)_8rem]">
+        <div className="flex flex-col gap-1">
+          <label htmlFor="receta-producto" className="text-sm font-medium text-brand-foreground">
+            Medicamento
+          </label>
+          <select
+            id="receta-producto"
+            required
+            value={producto}
+            onChange={(event) => setProducto(event.target.value)}
+            className={FIELD_CLASS}
+          >
+            <option value="">Selecciona un medicamento</option>
+            {productos.map((p) => (
+              <option key={p.id_producto} value={p.id_producto}>{p.nombre}</option>
+            ))}
+          </select>
+        </div>
+        <Input
+          id="receta-cantidad"
+          label="Cantidad"
+          type="number"
+          min={1}
+          max={10000}
+          required
+          value={cantidad}
+          onChange={(event) => setCantidad(event.target.value)}
+        />
+        <div className="flex flex-col gap-1 sm:col-span-2">
+          <label htmlFor="receta-archivo" className="text-sm font-medium text-brand-foreground">
+            Archivo de la receta
+          </label>
+          <input
+            id="receta-archivo"
+            ref={fileInput}
+            type="file"
+            required
+            accept="image/jpeg,image/png,application/pdf"
+            onChange={pickFile}
+            className="text-sm text-brand-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-brand-muted file:px-3 file:py-2 file:text-sm file:font-medium file:text-brand-foreground"
+          />
+          {fileError && <span className="text-xs text-brand-danger">{fileError}</span>}
+        </div>
+      </div>
+
+      {error && <div className="mt-4"><Alert type="error">{error.message}</Alert></div>}
+      {done && <div className="mt-4"><Alert type="success">Receta enviada. Quedó en revisión.</Alert></div>}
+
+      <Button type="submit" className="mt-4" loading={submitting} disabled={!archivo || !producto}>
+        Enviar receta
+      </Button>
+    </form>
   );
 }
 
@@ -201,7 +365,9 @@ export default function MyRecipesContent() {
 
   return (
     <section aria-label="Historial de recetas" className="space-y-5">
-      <p className="text-brand-muted-foreground">Consulta tus medicamentos recetados y revisa su vigencia.</p>
+      <p className="text-brand-muted-foreground">Sube tu receta, revisa su estado y consulta su vigencia.</p>
+
+      <UploadRecipeForm onUploaded={() => { setEstado(""); setPage(1); refetch(); }} />
 
       <form
         role="search"

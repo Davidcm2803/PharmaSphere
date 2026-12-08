@@ -4,6 +4,7 @@ from typing import Any, Callable, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
+from app.models.user_model import Usuario
 from app.rag.retriever import BuscadorNoDisponibleError
 
 from app.services import directory_service, rag_service, support_ticket_service

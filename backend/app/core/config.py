@@ -30,6 +30,10 @@ class Settings(BaseSettings):
     copilot_accion_ttl_seg: int = 300   # vida del token de confirmación
     copilot_max_ingreso: int = 10000    # max de unidades por ingreso
 
+    # Recetas subidas por clientes (carpeta privada, fuera de /static)
+    recetas_dir: str = "storage/recetas"
+    receta_max_mb: int = 5
+
     # Firebase Admin (service account desde variables de entorno)
     firebase_project_id: str = ""
     firebase_client_email: str = ""

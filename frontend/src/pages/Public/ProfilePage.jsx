@@ -26,7 +26,7 @@ const CARDS = [
     id: "recetas",
     icon: ClipboardList,
     title: "Mis recetas",
-    description: "Consulta el detalle y la vigencia de tus recetas registradas.",
+    description: "Sube tus recetas y consulta su estado y vigencia.",
   },
   {
     id: "datos",

@@ -11,7 +11,14 @@ const stepperIcon =
 
 const stepperGlyph = "size-4 @max-[19rem]/cart-actions:size-3.5 @max-[9.75rem]/cart-actions:size-3";
 
-export default function AddToCartButton({ product, className = "", showQuantity = true }) {
+export default function AddToCartButton({
+  product,
+  className = "",
+  showQuantity = true,
+  maxCantidad, // tope extra (ej. cantidad autorizada por la receta)
+  disabled = false,
+  disabledLabel = "Requiere receta",
+}) {
   const { items, addItem } = useCart();
   const [added, setAdded] = useState(false);
   const [quantity, setQuantity] = useState(1);
@@ -19,7 +26,8 @@ export default function AddToCartButton({ product, className = "", showQuantity 
   const enCarrito =
     items.find((i) => i.id_producto === product.id_producto)?.cantidad ?? 0;
   const agotado = !(product.stock_total > 0);
-  const disponible = Math.max(0, (product.stock_total ?? 0) - enCarrito);
+  const tope = Math.min(product.stock_total ?? 0, maxCantidad ?? Infinity);
+  const disponible = Math.max(0, tope - enCarrito);
   const maximo = !agotado && disponible === 0;
   const cantidad = Math.min(Math.max(Number(quantity) || 1, 1), Math.max(disponible, 1));
 
@@ -40,8 +48,10 @@ export default function AddToCartButton({ product, className = "", showQuantity 
     setQuantity(digits === "" ? "" : Number(digits));
   };
 
-  const blocked = agotado || maximo;
-  const label = agotado
+  const blocked = agotado || maximo || disabled;
+  const label = disabled
+    ? disabledLabel
+    : agotado
     ? "Agotado"
     : maximo
       ? "Máximo en tu carrito"
@@ -50,7 +60,7 @@ export default function AddToCartButton({ product, className = "", showQuantity 
         : showQuantity && cantidad > 1
           ? `Agregar ${cantidad}`
           : "Agregar al carrito";
-  const compactLabel = agotado ? "Agotado" : maximo ? "Máximo" : added ? "Agregado" : "Agregar";
+  const compactLabel = disabled ? "Receta" : agotado ? "Agotado" : maximo ? "Máximo" : added ? "Agregado" : "Agregar";
   const Icon = blocked ? CircleSlash : added ? Check : ShoppingCart;
 
   const button = (

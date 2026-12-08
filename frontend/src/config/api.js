@@ -152,3 +152,25 @@ export async function apiDownload(path, filename) {
   a.remove();
   URL.revokeObjectURL(url);
 }
+
+// Abre en otra pestaña un archivo protegido (manda el token; un <a href> no puede)
+export async function apiOpenFile(path) {
+  // La pestaña se abre antes del await para que el navegador no la bloquee
+  const tab = window.open("", "_blank");
+  try {
+    const token = getToken();
+    const response = await request(path, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    }, "No pudimos abrir el archivo.");
+    const blob = await response.blob().catch((cause) => {
+      throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
+    });
+    const url = URL.createObjectURL(blob);
+    if (tab) tab.location.href = url;
+    else window.open(url, "_blank");
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) {
+    tab?.close();
+    throw error;
+  }
+}

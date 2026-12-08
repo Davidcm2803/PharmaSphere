@@ -1,10 +1,13 @@
-from datetime import date
+import uuid
+from datetime import date, timedelta
+from pathlib import Path
 from typing import List, Optional, Tuple
 
 from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models.customer_model import Cliente
 from app.models.product_model import Producto
 from app.models.recipe_model import Receta
@@ -79,12 +82,16 @@ def to_out(
         "id_producto": receta.id_producto,
         "producto_nombre": producto_nombre,
         "cantidad": receta.cantidad,
+        "cantidad_usada": receta.cantidad_usada,
+        "cantidad_disponible": max(0, receta.cantidad - receta.cantidad_usada),
         "medico": receta.medico,
         "fecha": receta.fecha,
         "vigencia_hasta": receta.vigencia_hasta,
         "estado": _estado_efectivo(receta, _hoy(hoy)),
         "archivo_url": receta.archivo_url,
         "id_venta": receta.id_venta,
+        "tiene_archivo": bool(receta.archivo_privado),
+        "motivo_rechazo": receta.motivo_rechazo,
     }
 
 
@@ -130,8 +137,8 @@ def list_recipes(
         stmt = stmt.where(_cond_vigente(hoy))
     elif estado == RecipeState.vencida:
         stmt = stmt.where(_cond_vencida(hoy))
-    elif estado == RecipeState.usada:
-        stmt = stmt.where(Receta.estado == "usada")
+    elif estado is not None:
+        stmt = stmt.where(Receta.estado == estado.value)
 
     stmt = stmt.order_by(Receta.fecha.desc(), Receta.id_receta.desc())
     rows, total = paginate(db, stmt, params)
@@ -200,6 +207,12 @@ def update_recipe(db: Session, receta: Receta, data: RecipeUpdate) -> Receta:
         for field, value in data.model_dump(exclude_unset=True).items()
         if not (value is None and field not in _NULLABLE)
     }
+    if changes.get("cantidad", receta.cantidad) < receta.cantidad_usada:
+        db.rollback()
+        raise InvalidRecipeError(
+            f"La receta ya tiene {receta.cantidad_usada} unidad(es) compradas: "
+            "la cantidad no puede ser menor"
+        )
     _check_dates(
         changes.get("fecha", receta.fecha),
         changes["vigencia_hasta"] if "vigencia_hasta" in changes else receta.vigencia_hasta,
@@ -218,8 +231,10 @@ def update_recipe(db: Session, receta: Receta, data: RecipeUpdate) -> Receta:
 def delete_recipe(db: Session, receta: Receta) -> None:
     if receta.estado == "usada" or receta.id_venta is not None:
         raise RecipeLockedError("La receta ya fue usada en una venta y no se puede eliminar")
+    archivo = receta.archivo_privado
     db.delete(receta)
     db.commit()
+    _borrar_archivo(archivo)
 
 
 # ---------------------------------------------------------------------------
@@ -259,7 +274,7 @@ def validar_receta_vigente(
         .where(
             Receta.id_cliente == id_cliente,
             Receta.id_producto == id_producto,
-            Receta.cantidad >= cantidad,
+            Receta.cantidad - Receta.cantidad_usada >= cantidad,
             _cond_vigente(hoy),
         )
         # Las que no tienen fecha de vencimiento quedan al final
@@ -297,7 +312,142 @@ def validar_receta_para_item(
         raise RecetaInvalidaError(f"{producto.nombre}: {exc}") from exc
 
 
-def marcar_receta_usada(db: Session, receta: Receta, id_venta: int) -> None:
-    """Marca la receta como usada. NO hace commit: lo hace el servicio de ventas."""
-    receta.estado = "usada"
+def marcar_receta_usada(
+    db: Session, receta: Receta, id_venta: int, cantidad: Optional[int] = None
+) -> None:
+    """Descuenta unidades de la receta (todas las que quedan si no se indica `cantidad`).
+    Queda "usada" solo cuando se gastan todas. NO hace commit: lo hace el servicio de ventas."""
+    receta.cantidad_usada += cantidad if cantidad is not None else receta.cantidad - receta.cantidad_usada
     receta.id_venta = id_venta
+    if receta.cantidad_usada >= receta.cantidad:
+        receta.estado = "usada"
+
+# ---------------------------------------------------------------------------
+# Subida y revisión: el cliente sube foto/PDF (queda "pendiente"), el personal
+# la aprueba ("vigente") o la rechaza con motivo ("rechazada").
+# ---------------------------------------------------------------------------
+_RECETAS_DIR = Path(__file__).resolve().parents[2] / settings.recetas_dir
+VIGENCIA_DIAS = 30
+# El tipo se decide por los primeros bytes, nunca por el nombre ni el content-type
+_FIRMAS = (
+    (b"\xff\xd8\xff", ".jpg", "image/jpeg"),
+    (b"\x89PNG\r\n\x1a\n", ".png", "image/png"),
+    (b"%PDF-", ".pdf", "application/pdf"),
+)
+
+
+class ArchivoInvalidoError(InvalidRecipeError):
+    # Archivo vacío, muy grande o de formato no permitido (la ruta responde 400)
+    pass
+
+
+def validar_archivo(contenido: bytes) -> Tuple[str, str]:
+    if not contenido:
+        raise ArchivoInvalidoError("El archivo está vacío")
+    if len(contenido) > settings.receta_max_mb * 1024 * 1024:
+        raise ArchivoInvalidoError(f"El archivo supera el máximo de {settings.receta_max_mb} MB")
+    for firma, ext, mime in _FIRMAS:
+        if contenido.startswith(firma):
+            return ext, mime
+    raise ArchivoInvalidoError("Formato no permitido: solo JPG, PNG o PDF")
+
+
+def _guardar_archivo(contenido: bytes, ext: str) -> str:
+    _RECETAS_DIR.mkdir(parents=True, exist_ok=True)
+    nombre = f"{uuid.uuid4().hex}{ext}"
+    (_RECETAS_DIR / nombre).write_bytes(contenido)
+    return nombre
+
+
+def _borrar_archivo(nombre: Optional[str]) -> None:
+    if nombre:
+        (_RECETAS_DIR / Path(nombre).name).unlink(missing_ok=True)
+
+
+def ruta_archivo(receta: Receta) -> Optional[Path]:
+    if not receta.archivo_privado:
+        return None
+    ruta = _RECETAS_DIR / Path(receta.archivo_privado).name
+    return ruta if ruta.is_file() else None
+
+
+def create_uploaded_recipe(
+    db: Session, id_cliente: int, id_producto: int, cantidad: int, contenido: bytes
+) -> Receta:
+    ext, mime = validar_archivo(contenido)
+
+    producto = db.get(Producto, id_producto)
+    if producto is None or not producto.activo:
+        raise InvalidRecipeError("El producto indicado no existe o está deshabilitado")
+    if not producto.requiere_receta:
+        raise InvalidRecipeError(f"{producto.nombre} no requiere receta")
+
+    pendiente = db.scalars(
+        select(Receta.id_receta)
+        .where(
+            Receta.id_cliente == id_cliente,
+            Receta.id_producto == id_producto,
+            Receta.estado == "pendiente",
+        )
+        .limit(1)
+    ).first()
+    if pendiente is not None:
+        raise RecipeLockedError("Ya tienes una receta pendiente de revisión para este producto")
+
+    nombre = _guardar_archivo(contenido, ext)
+    receta = Receta(
+        id_cliente=id_cliente,
+        id_producto=id_producto,
+        cantidad=cantidad,
+        estado="pendiente",
+        archivo_privado=nombre,
+        archivo_mime=mime,
+    )
+    db.add(receta)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        _borrar_archivo(nombre)
+        raise InvalidRecipeError("No se pudo guardar la receta, revisa los datos") from None
+    except Exception:
+        db.rollback()
+        _borrar_archivo(nombre)
+        raise
+    db.refresh(receta)
+    return receta
+
+
+def approve_recipe(
+    db: Session, receta: Receta, *, medico: Optional[str] = None, vigencia_hasta: Optional[date] = None
+) -> Receta:
+    # Bloquea la fila: dos revisiones simultáneas no pueden pisarse
+    db.refresh(receta, with_for_update=True)
+    if receta.estado != "pendiente":
+        db.rollback()
+        raise RecipeLockedError("Solo se pueden aprobar recetas pendientes")
+    hoy = date.today()
+    vigencia = vigencia_hasta or (hoy + timedelta(days=VIGENCIA_DIAS))
+    if vigencia < hoy:
+        db.rollback()
+        raise InvalidRecipeError("La vigencia no puede estar en el pasado")
+    receta.estado = "vigente"
+    receta.vigencia_hasta = vigencia
+    receta.motivo_rechazo = None
+    if medico:
+        receta.medico = medico
+    db.commit()
+    db.refresh(receta)
+    return receta
+
+
+def reject_recipe(db: Session, receta: Receta, motivo: str) -> Receta:
+    db.refresh(receta, with_for_update=True)
+    if receta.estado != "pendiente":
+        db.rollback()
+        raise RecipeLockedError("Solo se pueden rechazar recetas pendientes")
+    receta.estado = "rechazada"
+    receta.motivo_rechazo = motivo
+    db.commit()
+    db.refresh(receta)
+    return receta

@@ -145,15 +145,19 @@ Table detalleventa {
 Table receta {
   id_receta Entero [pk]
   id_cliente Entero [not null]
-  medico Texto [not null]
+  medico Texto
   id_producto Entero [not null]
-  cantidad Entero [not null]
+  cantidad Entero [not null, note: 'unidades autorizadas']
+  cantidad_usada Entero [not null, note: 'unidades ya compradas; la receta pasa a usada al llegar a cantidad']
   fecha Fecha [not null]
-  vigencia_hasta Fecha [not null]
-  estado Texto [not null, note: 'vigente | usada | vencida']
+  vigencia_hasta Fecha
+  estado Texto [not null, note: 'pendiente | vigente | usada | vencida | rechazada']
   archivo_url Texto
-  id_venta Entero [note: 'FK opcional: vacia hasta que se use']
-  Note: 'Receta medica de un cliente para un producto.'
+  archivo_privado Texto [note: 'archivo subido por el cliente (carpeta privada)']
+  archivo_mime Texto
+  motivo_rechazo Texto
+  id_venta Entero [note: 'FK opcional: ultima venta en la que se uso; vacia hasta que se use']
+  Note: 'Receta medica de un cliente para un producto. El cliente la sube (pendiente) y el personal la aprueba o la rechaza. Sus unidades se gastan en una o varias compras.'
 }
 
 Table movimiento_inventario {

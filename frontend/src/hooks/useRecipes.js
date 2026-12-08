@@ -1,7 +1,13 @@
 import useFetch from "./useFetch";
 import useMutation from "./useMutation";
 import { ENDPOINTS } from "../config/api";
-import { createRecipe, updateRecipe } from "../services/recipeService";
+import {
+  approveRecipe,
+  createRecipe,
+  rejectRecipe,
+  updateRecipe,
+  uploadMyRecipe,
+} from "../services/recipeService";
 import { buildQuery } from "../lib/query";
 
 // Lista paginada con filtros. Devuelve { data, error, loading, refetch }
@@ -27,3 +33,14 @@ export const useRxProducts = () =>
 
 export const useCreateRecipe = () => useMutation(createRecipe);
 export const useUpdateRecipe = () => useMutation(updateRecipe);
+
+export const useUploadRecipe = () => useMutation(uploadMyRecipe);
+
+export const useApproveRecipe = () => useMutation(approveRecipe);
+export const useRejectRecipe = () => useMutation(rejectRecipe);
+
+// Recetas del cliente logueado. Con enabled=false no pide nada (invitados, personal)
+export const useMyRxRecipes = (enabled) =>
+  useFetch(
+    enabled ? `${ENDPOINTS.RECIPES_ME}${buildQuery({ page_size: 100 })}` : null,
+  );

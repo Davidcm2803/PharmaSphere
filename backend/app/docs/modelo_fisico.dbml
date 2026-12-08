@@ -200,14 +200,18 @@ Table detalleventa {
 Table receta {
   id_receta int [pk, increment]
   id_cliente int [not null]
-  medico varchar(150) [not null]
+  medico varchar(150)
   id_producto int [not null]
-  cantidad int [not null]
-  fecha date [not null]
-  vigencia_hasta date [not null]
-  estado varchar(20) [not null, default: 'vigente', note: 'vigente | usada | vencida']
+  cantidad int [not null, default: 1, note: 'unidades autorizadas por la receta']
+  cantidad_usada int [not null, default: 0, note: 'unidades ya compradas; pasa a usada al llegar a cantidad']
+  fecha date [not null, default: `current_date`]
+  vigencia_hasta date
+  estado varchar(20) [not null, default: 'vigente', note: 'pendiente | vigente | usada | vencida | rechazada']
   archivo_url varchar(500)
-  id_venta int [note: 'null hasta que se use']
+  archivo_privado varchar(100) [note: 'archivo subido por el cliente (carpeta privada del servidor)']
+  archivo_mime varchar(30) [note: 'image/jpeg | image/png | application/pdf']
+  motivo_rechazo varchar(300)
+  id_venta int [note: 'ultima venta en la que se uso la receta; null hasta que se use']
 
   indexes {
     id_cliente
@@ -215,7 +219,7 @@ Table receta {
     id_venta
   }
 
-  Note: 'CHECK: estado IN (vigente, usada, vencida) | CHECK: cantidad > 0 | CHECK: vigencia_hasta >= fecha'
+  Note: 'CHECK ck_receta_estado: estado IN (pendiente, vigente, usada, vencida, rechazada) | CHECK ck_receta_cantidad: cantidad > 0 | CHECK ck_receta_usada: cantidad_usada BETWEEN 0 AND cantidad | CHECK ck_receta_vigencia: vigencia_hasta IS NULL OR vigencia_hasta >= fecha'
 }
 
 Table movimiento_inventario {
