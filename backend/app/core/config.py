@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     redis_url: str = "redis://redis:6379/0"
     cache_enabled: bool = True
     cache_prefix: str = "ps:"
+    rate_limit_enabled: bool = True
 
 
 settings = Settings()

@@ -31,11 +31,11 @@ ESTADO_MOSTRADOR = "pagada"
 
 
 class SaleError(Exception):
-    """La venta no se puede hacer (stock, receta, sucursal...). La ruta la responde con 400."""
+    """Datos inválidos (producto, sucursal, cliente). La ruta la responde con 400."""
 
 
 class SaleConflictError(Exception):
-    """Choque con otros datos (cédula repetida, stock cambiado a la vez). La ruta la responde con 409."""
+    """Falta stock o receta, o choca con otros datos. La ruta la responde con 409."""
 
 
 def _validate_items(
@@ -52,10 +52,12 @@ def _validate_items(
     En mostrador se pasa el diccionario {id_producto: receta vigente del cliente}.
     """
     errores: List[str] = []
+    hay_invalidos = False
     for item in items:
         producto = productos.get(item.id_producto)
         if producto is None or not producto.activo:
             errores.append(f"El producto {item.id_producto} ya no está disponible")
+            hay_invalidos = True
             continue
         if producto.requiere_receta:
             if recetas is None:
@@ -83,7 +85,8 @@ def _validate_items(
                 f"{producto.nombre}: solo hay {disponible} disponible(s) en {branch.nombre}"
             )
     if errores:
-        raise SaleError("; ".join(errores))
+        error = SaleError if hay_invalidos else SaleConflictError
+        raise error("; ".join(errores))
 
 
 def _find_recetas(
@@ -215,7 +218,7 @@ def _sell(
                     id_usuario=user.id_usuario,
                 )
             except InventoryError as exc:
-                raise SaleError(f"{productos[i.id_producto].nombre}: {exc.detail}") from None
+                raise SaleConflictError(f"{productos[i.id_producto].nombre}: {exc.detail}") from None
         for receta in (recetas or {}).values():
             receta.estado = "usada"
             receta.id_venta = venta.id_venta
@@ -247,7 +250,7 @@ def create_sale(db: Session, user: Usuario, data: SaleCreate) -> Venta:
             metodo_pago=METODO_PAGO_ONLINE,
             antes=lambda: _update_customer(db, user.id_cliente, data),
         )
-    except SaleError as exc:
+    except (SaleError, SaleConflictError) as exc:
         if "requiere receta médica" in str(exc):
             support_ticket_service.crear_caso(
                 db,

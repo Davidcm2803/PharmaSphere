@@ -137,22 +137,22 @@ def test_cedula_repetida_devuelve_409_y_no_vende(client, cliente, tienda):
 
 
 # Errores de negocio (400)
-def test_stock_insuficiente_devuelve_400_y_no_descuenta(client, cliente, tienda):
+def test_stock_insuficiente_devuelve_409_y_no_descuenta(client, cliente, tienda):
     resp = comprar(client, cliente, tienda, [{"id_producto": tienda["paracetamol"], "cantidad": 11}])
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert "solo hay 10" in resp.json()["message"]
     assert stock(tienda, "paracetamol") == 10
 
 
-def test_producto_agotado_devuelve_400(client, cliente, tienda):
+def test_producto_agotado_devuelve_409(client, cliente, tienda):
     resp = comprar(client, cliente, tienda, [{"id_producto": tienda["ibuprofeno"], "cantidad": 1}])
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert "agotado" in resp.json()["message"]
 
 
-def test_producto_con_receta_devuelve_400(client, cliente, tienda):
+def test_producto_con_receta_devuelve_409(client, cliente, tienda):
     resp = comprar(client, cliente, tienda, [{"id_producto": tienda["amoxicilina"], "cantidad": 1}])
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert "receta" in resp.json()["message"]
     assert stock(tienda, "amoxicilina") == 5
 
@@ -167,7 +167,7 @@ def test_un_producto_malo_cancela_toda_la_compra(client, cliente, tienda):
             {"id_producto": tienda["amoxicilina"], "cantidad": 1},
         ],
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert stock(tienda, "paracetamol") == 10
 
 
@@ -183,18 +183,18 @@ def test_sucursal_inexistente_devuelve_400(client, cliente, tienda):
 
 
 # Validación del body (422)
-def test_carrito_vacio_devuelve_422(client, cliente, tienda):
-    assert comprar(client, cliente, tienda, []).status_code == 422
+def test_carrito_vacio_devuelve_400(client, cliente, tienda):
+    assert comprar(client, cliente, tienda, []).status_code == 400
 
 
-def test_cantidad_cero_devuelve_422(client, cliente, tienda):
+def test_cantidad_cero_devuelve_400(client, cliente, tienda):
     resp = comprar(client, cliente, tienda, [{"id_producto": tienda["paracetamol"], "cantidad": 0}])
-    assert resp.status_code == 422
+    assert resp.status_code == 400
 
 
-def test_producto_repetido_devuelve_422(client, cliente, tienda):
+def test_producto_repetido_devuelve_400(client, cliente, tienda):
     item = {"id_producto": tienda["paracetamol"], "cantidad": 1}
-    assert comprar(client, cliente, tienda, [item, item]).status_code == 422
+    assert comprar(client, cliente, tienda, [item, item]).status_code == 400
 
 
 # Permisos
@@ -325,9 +325,9 @@ def test_mostrador_con_cliente_por_cedula(client, empleado, cliente, tienda):
 
 
 # Errores de negocio en mostrador (400)
-def test_mostrador_sin_stock_devuelve_400_y_no_descuenta(client, empleado, tienda):
+def test_mostrador_sin_stock_devuelve_409_y_no_descuenta(client, empleado, tienda):
     resp = vender(client, empleado, tienda, [{"id_producto": tienda["paracetamol"], "cantidad": 11}])
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert "solo hay 10" in resp.json()["message"]
     assert stock(tienda, "paracetamol") == 10
 
@@ -342,7 +342,7 @@ def test_mostrador_un_producto_malo_cancela_toda_la_venta(client, empleado, tien
             {"id_producto": tienda["ibuprofeno"], "cantidad": 1},
         ],
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert stock(tienda, "paracetamol") == 10
 
 
@@ -360,14 +360,14 @@ def test_mostrador_cedula_inexistente_devuelve_400(client, empleado, tienda):
 
 
 # Recetas
-def test_producto_con_receta_sin_cliente_devuelve_400(client, empleado, tienda):
+def test_producto_con_receta_sin_cliente_devuelve_409(client, empleado, tienda):
     resp = vender(client, empleado, tienda, [{"id_producto": tienda["amoxicilina"], "cantidad": 1}])
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert "receta" in resp.json()["message"]
     assert stock(tienda, "amoxicilina") == 5
 
 
-def test_producto_con_receta_y_cliente_sin_receta_devuelve_400(client, empleado, cliente, tienda):
+def test_producto_con_receta_y_cliente_sin_receta_devuelve_409(client, empleado, cliente, tienda):
     crear_receta(id_producto=tienda["paracetamol"])  # receta de OTRO producto
     resp = vender(
         client,
@@ -376,7 +376,7 @@ def test_producto_con_receta_y_cliente_sin_receta_devuelve_400(client, empleado,
         [{"id_producto": tienda["amoxicilina"], "cantidad": 1}],
         cedula_cliente="1-1111-1111",
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert stock(tienda, "amoxicilina") == 5
 
 
@@ -394,7 +394,7 @@ def test_receta_vigente_permite_la_venta_y_queda_usada(client, empleado, cliente
     assert estado_receta() == ("usada", resp.json()["id_venta"])
 
 
-def test_receta_vencida_devuelve_400(client, empleado, cliente, tienda):
+def test_receta_vencida_devuelve_409(client, empleado, cliente, tienda):
     crear_receta(
         id_producto=tienda["amoxicilina"], vigencia_hasta=date.today() - timedelta(days=1), fecha=date.today() - timedelta(days=10)
     )
@@ -405,11 +405,11 @@ def test_receta_vencida_devuelve_400(client, empleado, cliente, tienda):
         [{"id_producto": tienda["amoxicilina"], "cantidad": 1}],
         cedula_cliente="1-1111-1111",
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert stock(tienda, "amoxicilina") == 5
 
 
-def test_receta_con_menos_cantidad_devuelve_400(client, empleado, cliente, tienda):
+def test_receta_con_menos_cantidad_devuelve_409(client, empleado, cliente, tienda):
     crear_receta(id_producto=tienda["amoxicilina"], cantidad=1)
     resp = vender(
         client,
@@ -418,7 +418,7 @@ def test_receta_con_menos_cantidad_devuelve_400(client, empleado, cliente, tiend
         [{"id_producto": tienda["amoxicilina"], "cantidad": 2}],
         cedula_cliente="1-1111-1111",
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert estado_receta()[0] == "vigente"
 
 
@@ -426,7 +426,7 @@ def test_receta_no_se_reutiliza(client, empleado, cliente, tienda):
     crear_receta(id_producto=tienda["amoxicilina"], cantidad=1)
     item = [{"id_producto": tienda["amoxicilina"], "cantidad": 1}]
     assert vender(client, empleado, tienda, item, cedula_cliente="1-1111-1111").status_code == 201
-    assert vender(client, empleado, tienda, item, cedula_cliente="1-1111-1111").status_code == 400
+    assert vender(client, empleado, tienda, item, cedula_cliente="1-1111-1111").status_code == 409
     assert stock(tienda, "amoxicilina") == 4
 
 
@@ -442,12 +442,12 @@ def test_venta_fallida_no_consume_la_receta(client, empleado, cliente, tienda):
         ],
         cedula_cliente="1-1111-1111",
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 409
     assert estado_receta() == ("vigente", None)
 
 
 # Validación y permisos del mostrador
-def test_mostrador_tarjeta_con_efectivo_devuelve_422(client, empleado, tienda):
+def test_mostrador_tarjeta_con_efectivo_devuelve_400(client, empleado, tienda):
     resp = vender(
         client,
         empleado,
@@ -455,7 +455,7 @@ def test_mostrador_tarjeta_con_efectivo_devuelve_422(client, empleado, tienda):
         [{"id_producto": tienda["paracetamol"], "cantidad": 1}],
         tarjeta_ultimos_4="4242",
     )
-    assert resp.status_code == 422
+    assert resp.status_code == 400
 
 
 def test_mostrador_sin_token_devuelve_401(client, tienda):

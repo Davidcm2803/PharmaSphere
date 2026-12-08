@@ -1,8 +1,9 @@
-﻿from typing import List, Optional
+from typing import List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status, Request
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import limiter
 from app.db.session import get_db
 from app.dependencies.auth_dependencies import require_role
 from app.models.user_model import Usuario
@@ -25,7 +26,9 @@ _ROLES = ("admin", "empleado")
 
 # busqueda semantica sobre los documentos y productos indexados
 @router.post("/search", response_model=List[SearchResultOut])
+@limiter.limit("30/minute")
 def search(
+    request: Request,
     data: SearchRequest,
     _user: Usuario = Depends(require_role(*_ROLES)),
 ):
@@ -37,7 +40,9 @@ def search(
 
 # Pharmacy Copilot: el LLM decide si usa documentos, la base de datos o ambos
 @router.post("/chat", response_model=ChatResponse)
+@limiter.limit("20/minute")
 def chat(
+    request: Request,
     data: ChatRequest,
     db: Session = Depends(get_db),
     user: Usuario = Depends(require_role(*_ROLES)),
@@ -54,7 +59,9 @@ def chat(
 
 # el usuario aprobo una accion preparada por el Copilot: aqui se escribe en la base
 @router.post("/chat/confirm", response_model=ConfirmResponse)
+@limiter.limit("20/minute")
 def chat_confirm(
+    request: Request,
     data: ConfirmRequest,
     db: Session = Depends(get_db),
     user: Usuario = Depends(require_role(*_ROLES)),
