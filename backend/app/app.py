@@ -560,8 +560,13 @@ app.include_router(
     description="Comprueba que la API está funcionando y devuelve información del entorno.",
 )
 def health_check():
+    try:
+        redis_ok = cache.ping()
+    except Exception:
+        redis_ok = False
+
     return {
         "status": "ok",
         "environment": settings.environment,
-        "cache": cache.ping(),
+        "cache": redis_ok,
     }

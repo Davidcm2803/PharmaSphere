@@ -12,10 +12,23 @@ import CartPage from "./pages/Public/CartPage";
 import CheckoutPage from "./pages/Public/CheckoutPage";
 import OrderConfirmationPage from "./pages/Public/OrderConfirmationPage";
 import ProfilePage from "./pages/Public/ProfilePage";
+import { useEffect } from "react";
+const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8010";
 
 // BrowserRouter y AuthProvider viven en main.jsx
 
 export default function App() {
+    useEffect(() => {
+    const controller = new AbortController();
+
+    fetch(`${API_URL}/health`, {
+      method: "GET",
+      signal: controller.signal,
+      priority: "low",
+    }).catch(() => {});
+
+    return () => controller.abort();
+  }, []);
   return (
     <Routes>
       {/* Sitio publico */}
