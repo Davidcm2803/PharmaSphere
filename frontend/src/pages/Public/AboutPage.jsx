@@ -340,15 +340,14 @@ export default function AboutPage() {
       <PageHeader
         title={
           <span className="block max-md:max-w-md max-md:text-balance max-md:leading-tight">
-            Cuidarte debería sentirse{" "}
-            <span className="max-md:text-brand-accent-foreground">claro y cercano</span>
+            Cuidate, manda huevo{" "}
           </span>
         }
         actions={<div className="mt-5 md:hidden"><ShopLink /></div>}
         className="max-md:bg-linear-to-b max-md:from-brand-accent max-md:to-brand-background max-md:py-2"
       >
         <span className="max-md:text-brand-foreground/80">
-          Una farmacia en línea pensada para tomar mejores decisiones, con información comprensible y bienestar para todos los días.
+          Una farmacia pensada en un bienestar para todos los días.
         </span>
       </PageHeader>
 
