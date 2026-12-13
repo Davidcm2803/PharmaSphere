@@ -62,6 +62,11 @@ const columns = [
   { key: "categoria", label: "Categoría", render: (p) => p.categoria ?? "—" },
   { key: "precio", label: "Precio", render: (p) => money.format(p.precio) },
   {
+    key: "costo",
+    label: "Costo",
+    render: (p) => (p.costo == null ? "—" : money.format(p.costo)),
+  },
+  {
     key: "stock_total",
     label: "Stock",
     render: (p) =>
