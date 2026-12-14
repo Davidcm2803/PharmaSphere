@@ -1,19 +1,19 @@
-﻿services:
+services:
   db:
     image: postgres:16-alpine
     container_name: pharmasphere_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: pharma_user
-      POSTGRES_PASSWORD: pharma_pass
-      POSTGRES_DB: pharmasphere
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER requerida}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD requerida}
+      POSTGRES_DB: ${POSTGRES_DB:-pharmasphere}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - pharmasphere_db_data:/var/lib/postgresql/data
-      - ./backend/app/db/init:/docker-entrypoint-initdb.d
+      - ./backend/app/db/init/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pharma_user -d pharmasphere"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB:-pharmasphere}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -22,11 +22,51 @@
     image: qdrant/qdrant:latest
     container_name: pharmasphere_qdrant
     restart: unless-stopped
+    environment:
+      QDRANT__SERVICE__API_KEY: ${QDRANT_API_KEY:?QDRANT_API_KEY requerida}
     ports:
-      - "6335:6333"
-      - "6336:6334"
+      - "127.0.0.1:6335:6333"
+      - "127.0.0.1:6336:6334"
     volumes:
       - pharmasphere_qdrant_data:/qdrant/storage
+
+  redis:
+    image: redis:7-alpine
+    container_name: pharmasphere_redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD requerida}
+    command:
+      [
+        "sh",
+        "-c",
+        "exec redis-server --requirepass \"$REDIS_PASSWORD\" --maxmemory 128mb --maxmemory-policy volatile-lru --save '' --appendonly no",
+      ]
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  redis_ratelimit:
+    image: redis:7-alpine
+    container_name: pharmasphere_redis_rl
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD requerida}
+    command:
+      [
+        "sh",
+        "-c",
+        "exec redis-server --requirepass \"$REDIS_PASSWORD\" --maxmemory 32mb --maxmemory-policy volatile-ttl --save '' --appendonly no",
+      ]
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   backend:
     build:
@@ -37,15 +77,36 @@
     env_file:
       - ./backend/.env
     ports:
-      - "8010:8000"
+      - "127.0.0.1:8010:8000"
     volumes:
       - ./backend:/app
+      - pharmasphere_hf_cache:/home/appuser/.cache/huggingface
     depends_on:
       db:
         condition: service_healthy
       qdrant:
         condition: service_started
+      redis:
+        condition: service_healthy
+      redis_ratelimit:
+        condition: service_healthy
+
+  cutouts:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.tools
+    container_name: pharmasphere_cutouts
+    profiles: ["tools"]
+    environment:
+      API_URL: http://backend:8000/api
+    volumes:
+      - ./backend:/app
+      - pharmasphere_rembg_cache:/root/.u2net
+    depends_on:
+      - backend
 
 volumes:
   pharmasphere_db_data:
   pharmasphere_qdrant_data:
+  pharmasphere_hf_cache:
+  pharmasphere_rembg_cache:

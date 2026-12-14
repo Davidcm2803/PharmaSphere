@@ -1,36 +1,74 @@
-﻿import { Link, Navigate, Route, Routes } from "react-router-dom";
-import AdminLayout from "./components/layout/AdminLayout";
+import { useEffect } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import PublicLayout from "./components/public/PublicLayout";
 import ProtectedRoute from "./components/auth/ProtectedRoute";
-import Placeholder from "./pages/admin/Placeholder";
-import { adminNav } from "./config/adminNav";
+import AdminRoutes from "./pages/admin/AdminRoutes";
+import Home from "./pages/Public/home";
+import ShopPage from "./pages/Public/ShopPage";
+import ProductDetailPage from "./pages/Public/ProductDetailPage";
+import CategoriesPage from "./pages/Public/CategoriesPage";
+import WellnessPage from "./pages/Public/WellnessPage";
+import AboutPage from "./pages/Public/AboutPage";
+import CartPage from "./pages/Public/CartPage";
+import CheckoutPage from "./pages/Public/CheckoutPage";
+import OrderConfirmationPage from "./pages/Public/OrderConfirmationPage";
+import ProfilePage from "./pages/Public/ProfilePage";
+import NotFoundPage from "./pages/Public/NotFoundPage";
 
-function Home() {
-  return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold">Inicio</h1>
-      <Link to="/admin" className="text-brand-primary underline">
-        Ir al panel de administración
-      </Link>
-    </div>
-  );
-}
+const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8010").replace(/\/api\/?$/, "");
 
 export default function App() {
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    fetch(`${API_URL}/health`, {
+      method: "GET",
+      signal: controller.signal,
+      priority: "low",
+    }).catch(() => {});
+
+    return () => controller.abort();
+  }, []);
+
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
-      <Route path="/login" element={<Placeholder title="Login (tareas #2 y #3)" />} />
+      {/* Sitio publico */}
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<Home />} />
+        <Route path="/shop" element={<ShopPage />} />
+        <Route path="/shop/:id" element={<ProductDetailPage />} />
+        <Route path="/categories" element={<CategoriesPage />} />
+        <Route path="/wellness" element={<WellnessPage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/cart" element={<CartPage />} />
+        <Route path="/recetas" element={<Navigate to="/recipes" replace />} />
+        <Route path="/mis-recetas" element={<Navigate to="/recipes" replace />} />
 
-      <Route element={<ProtectedRoute roles={["admin", "empleado"]} />}>
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<Navigate to="dashboard" replace />} />
-          {adminNav.map(({ path, label }) => (
-            <Route key={path} path={path} element={<Placeholder title={label} />} />
-          ))}
+        {/* Rutas exclusivas de clientes autenticados */}
+        <Route element={<ProtectedRoute roles={["cliente"]} />}>
+          <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/checkout/exito" element={<OrderConfirmationPage />} />
+
+          {/* Nuevas rutas */}
+          <Route
+            path="/mis-pedidos"
+            element={<Navigate to="/mi-perfil?seccion=pedidos" replace />}
+          />
         </Route>
+
+        <Route element={<ProtectedRoute roles={["cliente"]} promptLogin />}>
+          <Route path="/mi-perfil" element={<ProfilePage />} />
+          <Route path="/recipes" element={<ProfilePage section="recetas" />} />
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
-      <Route path="*" element={<Navigate to="/" replace />} />
+      {/* Administracion */}
+      <Route element={<ProtectedRoute roles={["admin", "empleado"]} />}>
+        <Route path="/admin/*" element={<AdminRoutes />} />
+      </Route>
+
     </Routes>
   );
 }
