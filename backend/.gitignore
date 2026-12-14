@@ -27,10 +27,5 @@ alembic/versions/__pycache__/
 .DS_Store
 Thumbs.db
 
-
-
-
-
-
-
-
+# Archivos privados (recetas subidas)
+storage/

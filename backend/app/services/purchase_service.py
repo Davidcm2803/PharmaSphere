@@ -27,16 +27,16 @@ class PurchaseError(Exception):
 def crear_compra(db: Session, datos: CompraCreate) -> Compra:
     proveedor = db.get(Proveedor, datos.id_proveedor)
     if proveedor is None or not proveedor.activo:
-        raise PurchaseError(404, "Proveedor no encontrado o inactivo")
+        raise PurchaseError(400, "Proveedor no encontrado o inactivo")
     sucursal = db.get(Sucursal, datos.id_sucursal)
     if sucursal is None or not sucursal.activo:
-        raise PurchaseError(404, "Sucursal no encontrada o inactiva")
+        raise PurchaseError(400, "Sucursal no encontrada o inactiva")
 
     ids = [d.id_producto for d in datos.detalles]
     existentes = set(db.scalars(select(Producto.id_producto).where(Producto.id_producto.in_(ids))))
     faltantes = sorted(set(ids) - existentes)
     if faltantes:
-        raise PurchaseError(404, f"Productos inexistentes: {faltantes}")
+        raise PurchaseError(400, f"Productos inexistentes: {faltantes}")
 
     compra = Compra(
         id_proveedor=datos.id_proveedor,
@@ -78,19 +78,19 @@ def recibir_compra(
         pedido = {d.id_producto: d.cantidad for d in compra.detalles}
         lineas = {l.id_producto: l for l in datos.lineas}
         if len(lineas) != len(datos.lineas):
-            raise PurchaseError(422, "Producto repetido en la recepción")
+            raise PurchaseError(400, "Producto repetido en la recepción")
         if lineas.keys() != pedido.keys():
-            raise PurchaseError(422, "La recepción debe incluir exactamente los productos de la orden")
+            raise PurchaseError(400, "La recepción debe incluir exactamente los productos de la orden")
 
         hoy = date.today()
         for id_producto, linea in lineas.items():
             if sum(l.cantidad for l in linea.lotes) != pedido[id_producto]:
-                raise PurchaseError(422, f"Producto {id_producto}: la suma de lotes no coincide con lo pedido")
+                raise PurchaseError(400, f"Producto {id_producto}: la suma de lotes no coincide con lo pedido")
             numeros = [l.numero_lote for l in linea.lotes]
             if len(numeros) != len(set(numeros)):
-                raise PurchaseError(422, f"Producto {id_producto}: número de lote repetido")
+                raise PurchaseError(400, f"Producto {id_producto}: número de lote repetido")
             if any(l.fecha_vencimiento <= hoy for l in linea.lotes):
-                raise PurchaseError(422, f"Producto {id_producto}: no se pueden recibir lotes ya vencidos")
+                raise PurchaseError(400, f"Producto {id_producto}: no se pueden recibir lotes ya vencidos")
 
         lotes_afectados: list[Lote] = []
         for id_producto, linea in lineas.items():

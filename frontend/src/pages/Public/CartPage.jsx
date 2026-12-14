@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ShoppingCart } from "lucide-react";
+import { ArrowRight, ShoppingCart } from "lucide-react";
 import PageHeader from "../../components/public/PageHeader";
 import { StatePanel } from "../../components/layout/ProductList";
 import CartItemRow from "../../components/layout/CartItemRow";
@@ -31,11 +31,14 @@ export default function CartPage() {
 
   return (
     <>
-      <PageHeader title="Carrito">
+      <PageHeader
+        title="Carrito"
+        className="max-lg:bg-linear-to-b max-lg:from-brand-accent max-lg:to-brand-background"
+      >
         Revisa tus productos antes de comprar.
       </PageHeader>
 
-      <div className="mx-auto min-h-[50vh] max-w-[1536px] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
+      <div className="mx-auto min-h-[50vh] max-w-[1536px] px-4 py-6 sm:px-6 lg:px-8 lg:py-10">
         {items.length === 0 ? (
           <StatePanel
             icon={ShoppingCart}
@@ -43,9 +46,10 @@ export default function CartPage() {
             text="Explora la tienda y agrega lo que necesites."
             action="Ir a la tienda"
             onClick={() => navigate("/shop")}
+            className="max-sm:bg-brand-card max-sm:px-4 max-sm:py-10"
           />
         ) : (
-          <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
             <section aria-label="Productos del carrito">
               <ul className="space-y-3">
                 {items.map((item) => (
@@ -61,13 +65,13 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={clear}
-                className="mt-4 text-sm font-semibold text-brand-danger hover:underline"
+                className="mt-2 inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-semibold text-brand-danger transition-colors hover:bg-brand-danger-soft focus-visible:outline-2 focus-visible:outline-brand-danger lg:mt-4 lg:min-h-0"
               >
                 Vaciar carrito
               </button>
             </section>
 
-            <CartSummary count={count} total={total}>
+            <CartSummary count={count} total={total} compactOnMobile>
               {esStaff ? (
                 <Alert type="info">
                   Estás con una cuenta del panel. Inicia sesión como cliente
@@ -75,13 +79,14 @@ export default function CartPage() {
                 </Alert>
               ) : (
                 <Button
-                  className="w-full"
+                  className="min-h-11 w-full max-lg:bg-brand-accent-deep"
                   onClick={handleCheckout}
                   disabled={loading}
                 >
                   {user
                     ? "Continuar con la compra"
                     : "Inicia sesión para comprar"}
+                  <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
                 </Button>
               )}
             </CartSummary>

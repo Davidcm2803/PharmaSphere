@@ -149,13 +149,17 @@ Table receta {
   medico varchar                       // nombre del medico que la emitio
   id_producto int [ref: > producto.id_producto]  // producto que ampara la receta
   cantidad int                         // cantidad autorizada por la receta
+  cantidad_usada int                  // unidades ya compradas; la receta pasa a 'usada' cuando llega a cantidad
   fecha date                           // fecha de emision
   vigencia_hasta date                  // fecha limite para usarla
-  estado varchar [note: "vigente | usada | vencida"]  // estado actual de la receta
+  estado varchar [note: "pendiente | vigente | usada | vencida | rechazada"]  // estado actual (pendiente = subida por el cliente, esperando revision del personal)
   archivo_url varchar                  // foto o escaneo de la receta, si la suben
-  id_venta int [ref: > venta.id_venta, note: "venta en la que se uso la receta"]  // null hasta que se use
+  archivo_privado varchar              // nombre del archivo subido por el cliente (carpeta privada del servidor, no es una url)
+  archivo_mime varchar                 // tipo del archivo: image/jpeg | image/png | application/pdf
+  motivo_rechazo varchar               // motivo que escribe el revisor al rechazar la receta
+  id_venta int [ref: > venta.id_venta, note: "ultima venta en la que se uso la receta"]  // null hasta que se use
 
-  Note: "CHECK: vigencia_hasta IS NULL OR vigencia_hasta >= fecha"
+  Note: "CHECK: vigencia_hasta IS NULL OR vigencia_hasta >= fecha. CHECK: cantidad_usada BETWEEN 0 AND cantidad"
 }
 
 // Historial / kardex de movimientos de stock

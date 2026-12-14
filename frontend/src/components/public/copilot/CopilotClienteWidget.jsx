@@ -43,7 +43,7 @@ export default function CopilotClienteWidget() {
       onClick={openChat}
       aria-label="Abrir Javier, asistente de bienestar"
       title="Javier · Asistente de bienestar"
-      className="fixed bottom-28 right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-primary text-brand-primary-foreground shadow-lg transition hover:bg-brand-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring lg:bottom-6 lg:right-6"
+      className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-primary text-brand-primary-foreground shadow-lg transition hover:bg-brand-primary-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-ring lg:bottom-6 lg:right-6"
     >
       <HeartPulse className="h-6 w-6" />
     </button>

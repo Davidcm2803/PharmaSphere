@@ -26,14 +26,13 @@ categories_router = APIRouter()
 
 
 def get_optional_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> Optional[Usuario]:
-    """Usuario si manda un token válido; None si es visitante. Nunca da error."""
-    if credentials is None:
-        return None
+    """Usuario si manda un token válido (header o cookie); None si es visitante. Nunca da error."""
     try:
-        return get_current_user(credentials, db)
+        return get_current_user(request, credentials, db)
     except HTTPException:
         return None
 
@@ -48,7 +47,7 @@ def _not_found():
     return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Producto no encontrado")
 
 #Cliente pagination, filtros y orden por precio
-@router.get("", response_model=Page[ProductOut])
+@router.get("", response_model=None)
 def list_products(
     request: Request,
     q: Optional[str] = Query(None, max_length=100, description="Búsqueda por nombre"),
@@ -61,16 +60,27 @@ def list_products(
     orden: ProductSort = ProductSort.nombre,
     params: PageParams = Depends(get_page_params),
     db: Session = Depends(get_db),
+    user: Optional[Usuario] = Depends(get_optional_user),
 ):
     if precio_min is not None and precio_max is not None and precio_min > precio_max:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="precio_min no puede ser mayor que precio_max",
         )
-    use_cache = id_sucursal is None and not solo_con_stock
-    key = "products:list:" + "&".join(
-        f"{k}={v}" for k, v in sorted(request.query_params.multi_items())
-    )
+    is_admin = user is not None and user.rol == "admin"
+    use_cache = not is_admin and id_sucursal is None and not solo_con_stock
+    # Solo parámetros validados y conocidos entran en la clave de caché
+    cache_params = {
+        "q": q,
+        "categoria": categoria,
+        "precio_min": str(precio_min) if precio_min is not None else None,
+        "precio_max": str(precio_max) if precio_max is not None else None,
+        "requiere_receta": requiere_receta,
+        "orden": orden.value,
+        "page": params.page,
+        "page_size": params.page_size,
+    }
+    key = cache.make_key("products:list", (), cache_params)
     if use_cache:
         hit = cache.get_json(key)
         if hit is not None:
@@ -87,7 +97,8 @@ def list_products(
         id_sucursal=id_sucursal,
         solo_con_stock=solo_con_stock,
     )
-    items = [_out(ProductOut, p, stock) for p, stock in rows]
+    schema = ProductAdminOut if is_admin else ProductOut
+    items = [_out(schema, p, stock) for p, stock in rows]
     page = build_page(items, total, params)
     if use_cache:
         cache.set_json(key, jsonable_encoder(page), ttl=60)

@@ -97,22 +97,22 @@ def test_crear_compra_como_cliente_devuelve_403(client, cliente, escenario):
     assert r.status_code == 403
 
 
-def test_crear_compra_con_proveedor_inexistente_devuelve_404(client, admin, escenario):
+def test_crear_compra_con_proveedor_inexistente_devuelve_400(client, admin, escenario):
     _, suc, prod = escenario
     r = client.post(BASE, json={
         "id_proveedor": 9999, "id_sucursal": suc.id_sucursal,
         "detalles": [{"id_producto": prod.id_producto, "cantidad": 1, "costo_unitario": "1.00"}],
     }, headers=auth_header(admin))
-    assert r.status_code == 404
+    assert r.status_code == 400
 
 
-def test_crear_compra_con_producto_repetido_devuelve_422(client, admin, escenario):
+def test_crear_compra_con_producto_repetido_devuelve_400(client, admin, escenario):
     prov, suc, prod = escenario
     linea = {"id_producto": prod.id_producto, "cantidad": 1, "costo_unitario": "1.00"}
     r = client.post(BASE, json={
         "id_proveedor": prov.id_proveedor, "id_sucursal": suc.id_sucursal, "detalles": [linea, linea],
     }, headers=auth_header(admin))
-    assert r.status_code == 422
+    assert r.status_code == 400
 
 
 # Recibir
@@ -171,7 +171,7 @@ def test_recibir_con_cantidad_distinta_no_crea_nada(client, admin, db, escenario
     compra = _crear_compra(client, admin, prov, suc, prod, cantidad=10)
     r = client.post(f"{BASE}/{compra['id_compra']}/receive",
                     json=_body_recepcion(prod, [_lote("L-A", 90, 7)]), headers=auth_header(admin))
-    assert r.status_code == 422
+    assert r.status_code == 400
     assert db.scalars(select(Lote).where(Lote.id_producto == prod.id_producto)).all() == []
 
 
@@ -180,7 +180,7 @@ def test_recibir_lote_ya_vencido_se_rechaza(client, admin, escenario):
     compra = _crear_compra(client, admin, prov, suc, prod, cantidad=10)
     r = client.post(f"{BASE}/{compra['id_compra']}/receive",
                     json=_body_recepcion(prod, [_lote("L-A", -1, 10)]), headers=auth_header(admin))
-    assert r.status_code == 422
+    assert r.status_code == 400
 
 
 # Lista y detalle

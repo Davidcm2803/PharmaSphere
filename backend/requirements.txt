@@ -16,3 +16,5 @@ firebase-admin==6.6.0
 qdrant-client==1.12.1
 pypdf>=6.19.0
 redis>=5.0.0
+slowapi>=0.1.9
+stripe>=5.5.0

@@ -1,8 +1,9 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.core.rate_limit import limiter
 from app.db.session import get_db
 from app.dependencies.auth_dependencies import require_role
 from app.models.user_model import Usuario
@@ -54,7 +55,9 @@ def get_purchase(
 
 
 @router.post("", response_model=CompraOut, status_code=201)
+@limiter.limit("30/minute")
 def crear_compra(
+    request: Request,
     datos: CompraCreate,
     db: Session = Depends(get_db),
     user: Usuario = Depends(_admin),
@@ -68,7 +71,9 @@ def crear_compra(
 
 
 @router.post("/{id_compra}/receive", response_model=RecepcionOut)
+@limiter.limit("30/minute")
 def recibir_compra(
+    request: Request,
     id_compra: int,
     datos: CompraReceive,
     db: Session = Depends(get_db),

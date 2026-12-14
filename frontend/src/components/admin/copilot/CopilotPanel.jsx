@@ -7,10 +7,10 @@ import CopilotInput from "./CopilotInput";
 import CopilotMessage from "./CopilotMessage";
 
 const SUGGESTIONS = [
-  "¿Qué productos tienen más inventario?",
-  "¿Qué productos vencen este mes?",
-  "Agrega 40 unidades de paracetamol",
-  "¿Qué sucursales tenemos activas?",
+  "¿Qué productos vencen este mes y cuál es el protocolo?",
+  "¿Qué debería comprar esta semana para cubrir 14 días?",
+  "Transfiere 10 unidades de Paracetamol de Central a Norte",
+  "Cambia el precio de Paracetamol 500mg a 1600",
 ];
 
 const headerButton =
@@ -63,7 +63,7 @@ export default function CopilotPanel({
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold">Javier · Pharmacy Copilot</h2>
           <p className="truncate text-xs text-brand-muted-foreground">
-            {voice.listening ? "Escuchando…" : voice.speaking ? "Hablando…" : "Inventario, vencimientos y procedimientos"}
+            {voice.listening ? "Escuchando…" : voice.speaking ? "Hablando…" : "Inventario, catálogo, vencimientos y políticas"}
           </p>
         </div>
         {canSpeak && (
@@ -108,7 +108,7 @@ export default function CopilotPanel({
         {isEmpty && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <p className="text-sm text-brand-muted-foreground">
-              Pregúntame por inventario, vencimientos, sucursales o procedimientos, o pídeme registrar una entrada de mercadería.
+              Pregúntame por inventario, vencimientos, ventas o políticas, o pídeme ingresar, ajustar o transferir stock y gestionar productos con confirmación.
             </p>
             <div className="flex flex-col gap-2">
               {SUGGESTIONS.map((s) => (

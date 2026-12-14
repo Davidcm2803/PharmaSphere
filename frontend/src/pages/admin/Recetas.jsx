@@ -12,6 +12,7 @@ import Pagination from "../../components/admin/ui/Pagination";
 import Notice from "../../components/admin/ui/Notice";
 import Badge from "../../components/ui/Badge";
 import RecetaModal from "../../components/admin/recipes/RecetaModal";
+import RevisarRecetaModal from "../../components/admin/recipes/RevisarRecetaModal";
 
 const PAGE_SIZE = 10;
 
@@ -25,6 +26,8 @@ const ESTADO_BADGE = {
   vigente: ["success", "Vigente"],
   vencida: ["danger", "Vencida"],
   usada: ["neutral", "Usada"],
+  pendiente: ["warning", "En revisión"],
+  rechazada: ["danger", "Rechazada"],
 };
 
 export default function Recetas() {
@@ -33,6 +36,8 @@ export default function Recetas() {
   const [notice, setNotice] = useState(null);
   // `null` = cerrado, `{}` = crear, receta = editar
   const [editing, setEditing] = useState(null);
+  // Receta "pendiente" que se está revisando (null = cerrado)
+  const [reviewing, setReviewing] = useState(null);
 
   // Filtros en la URL (?cedula&estado&id_producto)
   const cedula = params.get("cedula") ?? "";
@@ -95,12 +100,18 @@ export default function Recetas() {
     list.refetch();
   };
 
+  const handleReviewed = (_recipe, resultado) => {
+    setReviewing(null);
+    setNotice({ type: "success", text: `Receta ${resultado} correctamente` });
+    list.refetch();
+  };
+
   return (
     <>
       <PageHeader
         eyebrow="Operaciones de farmacia"
         title="Recetas"
-        subtitle="Registra y consulta las recetas médicas de los clientes."
+        subtitle="Revisa las recetas que suben los clientes y registra las del mostrador."
         actions={
           <ActionButton variant="primary" onClick={() => setEditing({})}>
             + Registrar receta
@@ -151,6 +162,8 @@ export default function Recetas() {
               <option value="vigente">Vigente</option>
               <option value="vencida">Vencida</option>
               <option value="usada">Usada</option>
+              <option value="pendiente">En revisión</option>
+              <option value="rechazada">Rechazada</option>
             </select>
           </label>
 
@@ -187,8 +200,16 @@ export default function Recetas() {
               rows={items}
               rowKey="id_receta"
               renderActions={(r) =>
-                r.estado === "usada" ? (
-                  <span className={iconAction} title="Una receta usada no se puede editar" aria-label="Receta usada: no editable">
+                r.estado === "pendiente" ? (
+                  <button
+                    onClick={() => setReviewing(r)}
+                    className="h-9 rounded-lg px-3 text-sm font-semibold text-brand-primary hover:bg-brand-muted"
+                    aria-label={`Revisar receta ${r.id_receta}`}
+                  >
+                    Revisar
+                  </button>
+                ) : r.estado === "usada" || r.estado === "rechazada" ? (
+                  <span className={iconAction} title={`Una receta ${r.estado} no se puede editar`} aria-label={`Receta ${r.estado}: no editable`}>
                     <Lock className="h-4 w-4" />
                   </span>
                 ) : (
@@ -203,6 +224,14 @@ export default function Recetas() {
           </>
         )}
       </Panel>
+
+      {reviewing && (
+        <RevisarRecetaModal
+          recipe={reviewing}
+          onClose={() => setReviewing(null)}
+          onReviewed={handleReviewed}
+        />
+      )}
 
       {editing && (
         <RecetaModal

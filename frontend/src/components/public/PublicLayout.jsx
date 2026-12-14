@@ -15,7 +15,7 @@ export default function PublicLayout() {
   return (
     <div className="flex min-h-screen flex-col bg-brand-background text-brand-foreground">
       <Navbar />
-      <main className="flex-1 pb-20 xl:pb-0">
+      <main className="flex-1">
         <Outlet />
         <CopilotClienteWidget />
       </main>

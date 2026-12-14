@@ -11,9 +11,11 @@ class BusquedaError(Exception):
 
 
 # busqueda semantica: devuelve fragmentos de documentos y productos
-def buscar(pregunta: str, limite: int = 3) -> List[dict]:
+def buscar(pregunta: str, limite: int = 3, solo_publico: bool = False) -> List[dict]:
     try:
-        crudos = retriever.buscar(pregunta, limite=limite)
+        crudos = retriever.buscar(pregunta, limite=limite, solo_publico=solo_publico)
+    except retriever.BuscadorNoDisponibleError:
+        raise
     except Exception as exc:
         logger.exception("Falló la búsqueda semántica")
         raise BusquedaError("No se pudo consultar el buscador semántico") from exc

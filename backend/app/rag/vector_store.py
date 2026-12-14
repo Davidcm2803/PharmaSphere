@@ -20,7 +20,11 @@ _NAMESPACE = uuid.uuid5(uuid.NAMESPACE_DNS, "pharmasphere.rag")
 # un solo cliente para todo el backend
 @lru_cache(maxsize=1)
 def get_client() -> QdrantClient:
-    return QdrantClient(url=settings.qdrant_url)
+    return QdrantClient(
+        url=settings.qdrant_url,
+        api_key=settings.qdrant_api_key or None,
+        timeout=5,
+    )
 
 
 # qdrant solo acepta enteros o uuid: la misma clave siempre da el mismo id,

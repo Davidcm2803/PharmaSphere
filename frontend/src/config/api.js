@@ -13,7 +13,8 @@ export const ENDPOINTS = {
   AUTH_REGISTER: "/auth/register", // POST
   AUTH_LOGIN: "/auth/login", // POST
   AUTH_FIREBASE: "/auth/firebase", // POST { id_token, nombre? }
-  AUTH_ME: "/auth/me", // GET (requiere token)
+  AUTH_LOGOUT: "/auth/logout", // POST (revoca token y borra cookie HttpOnly)
+  AUTH_ME: "/auth/me", // GET (requiere sesión)
   AUTH_USERS: "/auth/users", // GET (solo admin)
   PRODUCTS: "/products", // GET público | POST admin | /{id}: GET, PUT, DELETE
   PRODUCT_IMAGE: "/products/image", // POST multipart (admin) -> { imagen_url }
@@ -54,6 +55,7 @@ export const ENDPOINTS = {
   SALES_COUNTER: "/sales/mostrador", // POST venta del POS (admin/empleado)
   CUSTOMERS: "/customers", // GET lista (?q, ?cedula) | POST | /{id}: GET, PUT
   RECIPES: "/recipes", // GET lista | POST | /{id}: GET, PUT
+  RECIPES_ME: "/recipes/me",
 
   // Reportes (solo admin)
   REPORTS_SUMMARY: "/reports/summary", // GET KPIs
@@ -66,54 +68,84 @@ export const ENDPOINTS = {
   REPORTS_EXPORT: "/reports/export", // GET CSV ?tipo=ventas|productos|sucursales|inventario
 };
 
-const TOKEN_KEY = "pharmasphere_token";
+// sesion por cookie HttpOnly (sin localStorage)
+export const clearLegacyToken = () => {
+  try {
+    localStorage.removeItem("pharmasphere_token");
+  } catch {
+    // localStorage no disponible
+  }
+};
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+export const CONNECTION_ERROR_MESSAGE = "No pudimos conectarnos. Inténtalo de nuevo en unos momentos.";
+const SERVER_ERROR_MESSAGE = "El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.";
+const CLIENT_ERROR_MESSAGES = {
+  401: "Inicia sesión para continuar.",
+  403: "No tienes permiso para realizar esta acción.",
+  404: "No encontramos lo que buscabas.",
+  429: "Hay demasiadas solicitudes. Inténtalo de nuevo en unos momentos.",
+};
+
+export class ApiError extends Error {
+  constructor(message, { status, details, cause } = {}) {
+    super(message, { cause });
+    this.name = "ApiError";
+    this.status = status;
+    this.details = details;
+  }
+}
+
+async function request(path, options, fallback) {
+  let response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      credentials: "include",
+      ...options,
+    });
+  } catch (cause) {
+    throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
+  }
+
+  if (response.ok) return response;
+
+  const { status } = response;
+  if (status >= 500) throw new ApiError(SERVER_ERROR_MESSAGE, { status });
+
+  const data = await response.json().catch(() => null);
+  const fromApi = data?.success === false && data.status_code === status;
+  const message = fromApi && typeof data.message === "string" ? data.message.trim() : "";
+  const publicMessage = message && !(/\bHTTP\b|^[45]\d{2}\b/i.test(message))
+    ? message
+    : CLIENT_ERROR_MESSAGES[status] ?? fallback;
+
+  throw new ApiError(publicMessage, { status, details: fromApi ? data.details : undefined });
+}
 
 export async function apiFetch(
   path,
-  { method = "GET", body, auth = true } = {},
+  { method = "GET", body } = {},
 ) {
   const isForm = body instanceof FormData;
   const headers = isForm ? {} : { "Content-Type": "application/json" };
-  const token = getToken();
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_URL}${path}`, {
+  const response = await request(path, {
     method,
     headers,
     body: body ? (isForm ? body : JSON.stringify(body)) : undefined,
+  }, "No pudimos completar la solicitud.");
+
+  if (response.status === 204 || response.status === 205) return null;
+  return response.json().catch((cause) => {
+    throw new ApiError(SERVER_ERROR_MESSAGE, { status: response.status, cause });
   });
-
-  const data = await res.json().catch(() => null);
-
-  if (!res.ok) {
-    // El backend siempre responde { success, status_code, message, details }
-    const error = new Error(
-      data?.message ?? "Error de conexión con el servidor",
-    );
-    error.status = res.status;
-    error.details = data?.details;
-    throw error;
-  }
-
-  return data;
 }
 
 export async function apiDownload(path, filename) {
-  const token = getToken();
-  const res = await fetch(`${API_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  const response = await request(path, {}, "No pudimos descargar el archivo.");
+  const blob = await response.blob().catch((cause) => {
+    throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
   });
-  if (!res.ok) {
-    const data = await res.json().catch(() => null);
-    const error = new Error(data?.message ?? "No se pudo descargar el archivo");
-    error.status = res.status;
-    throw error;
-  }
-  const url = URL.createObjectURL(await res.blob());
+  const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
@@ -121,4 +153,24 @@ export async function apiDownload(path, filename) {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
+}
+
+// abre imagen con noopener o descarga PDF para evitar visor embebido
+export async function apiOpenFile(path) {
+  const response = await request(path, {}, "No pudimos abrir el archivo.");
+  const blob = await response.blob().catch((cause) => {
+    throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  if (blob.type === "application/pdf") {
+    a.download = "receta.pdf";
+  }
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

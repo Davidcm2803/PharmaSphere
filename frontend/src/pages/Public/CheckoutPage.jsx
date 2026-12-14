@@ -12,6 +12,8 @@ import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import { useBranchOptions } from "../../hooks/useBranches";
 import { useCreateSale } from "../../hooks/useSales";
+import { useMyRxRecipes } from "../../hooks/useRecipes";
+import { cubre, itemsDe } from "../../lib/recipes";
 
 export default function CheckoutPage() {
   const { user } = useAuth();
@@ -24,12 +26,24 @@ export default function CheckoutPage() {
     refetch,
   } = useBranchOptions();
   const { submit, submitting, error } = useCreateSale();
+  const hayRx = items.some((i) => i.requiere_receta);
+  const { data: recetasData, loading: recetasLoading } = useMyRxRecipes(
+    hayRx && user?.rol === "cliente",
+  );
+  const sinReceta = recetasData
+    ? items.filter(
+        (i) =>
+          i.requiere_receta &&
+          !cubre(itemsDe(recetasData), i.id_producto, i.cantidad),
+      )
+    : [];
   // Al terminar la compra el carrito queda vacío: así no se redirige de vuelta a /cart
   const [done, setDone] = useState(false);
 
   if (items.length === 0 && !done) return <Navigate to="/cart" replace />;
 
   const handleSubmit = async (values) => {
+    if (sinReceta.length > 0) return;
     const venta = await submit({
       id_sucursal: Number(values.id_sucursal),
       items: items.map(({ id_producto, cantidad }) => ({
@@ -69,6 +83,27 @@ export default function CheckoutPage() {
                   className="mt-2 inline-block font-semibold underline"
                 >
                   Revisar mi carrito
+                </Link>
+              </Alert>
+            )}
+
+            {sinReceta.length > 0 && (
+              <Alert type="warning">
+                <p className="font-semibold">
+                  Falta una receta vigente para:
+                </p>
+                <ul className="mt-1 list-disc pl-5">
+                  {sinReceta.map((i) => (
+                    <li key={i.id_producto}>
+                      {i.nombre} ({i.cantidad} u.)
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  to="/recipes"
+                  className="mt-2 inline-block font-semibold underline"
+                >
+                  Ver mis recetas
                 </Link>
               </Alert>
             )}
@@ -119,7 +154,7 @@ export default function CheckoutPage() {
               form={CHECKOUT_FORM_ID}
               className="w-full"
               loading={submitting}
-              disabled={!ready}
+              disabled={!ready || recetasLoading || sinReceta.length > 0}
             >
               Confirmar compra
             </Button>

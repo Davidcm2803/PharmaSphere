@@ -157,9 +157,13 @@ CREATE TABLE receta (
     cantidad INT NOT NULL DEFAULT 1 CHECK (cantidad > 0),
     fecha DATE NOT NULL DEFAULT CURRENT_DATE,
     vigencia_hasta DATE,
+    cantidad_usada INT NOT NULL DEFAULT 0,  -- unidades ya compradas (<= cantidad)
     estado VARCHAR(20) NOT NULL DEFAULT 'vigente'
-        CHECK (estado IN ('vigente', 'usada', 'vencida')),
+        CHECK (estado IN ('pendiente', 'vigente', 'usada', 'vencida', 'rechazada')),
     archivo_url VARCHAR(500),
+    archivo_privado VARCHAR(100),  -- archivo subido (carpeta privada)
+    archivo_mime VARCHAR(30),
+    motivo_rechazo VARCHAR(300),
     id_venta INT REFERENCES venta(id_venta)  -- venta en la que se uso la receta
 );
 

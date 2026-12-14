@@ -4,7 +4,9 @@ import { ProductImage } from "./ProductCard";
 import { formatPrice } from "../../lib/format";
 
 const stepperBtn =
-  "flex h-9 w-9 items-center justify-center rounded-lg border border-brand-border bg-brand-card text-brand-foreground transition-colors hover:bg-brand-muted disabled:cursor-not-allowed disabled:opacity-50";
+  "group flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-brand-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-ring disabled:cursor-not-allowed disabled:text-brand-muted-foreground sm:h-9 sm:w-9";
+const stepperIcon =
+  "flex size-7 items-center justify-center rounded-full bg-brand-accent transition-colors group-hover:bg-brand-primary/15 group-disabled:bg-brand-muted";
 
 // Una fila del carrito. Recibe el item guardado en CartContext y avisa los cambios por props
 export default function CartItemRow({ item, onQuantityChange, onRemove }) {
@@ -20,73 +22,73 @@ export default function CartItemRow({ item, onQuantityChange, onRemove }) {
   const sinMasStock = cantidad >= stock_total;
 
   return (
-    <div className="flex gap-4 rounded-2xl border border-brand-border bg-brand-card p-3 sm:p-4">
+    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 rounded-2xl border border-brand-border bg-brand-card p-3 sm:gap-x-4 sm:p-4">
       <Link
         to={`/shop/${id_producto}`}
-        className="relative aspect-square w-20 shrink-0 overflow-hidden rounded-xl bg-brand-muted sm:w-28"
+        aria-label={nombre}
+        className="relative col-start-1 row-start-1 size-16 overflow-hidden rounded-xl bg-brand-muted focus-visible:outline-2 focus-visible:outline-brand-ring sm:row-span-2 sm:size-28"
       >
         <ProductImage src={imagen_url} alt={nombre} className="p-2" />
       </Link>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <Link
-              to={`/shop/${id_producto}`}
-              className="line-clamp-2 font-semibold text-brand-foreground transition-colors hover:text-brand-primary"
-            >
-              {nombre}
-            </Link>
-            <p className="text-sm text-brand-muted-foreground">
-              {formatPrice(precio)} c/u
-            </p>
-            {requiere_receta && (
-              <span className="mt-1 inline-flex rounded-full bg-brand-warning-soft px-2.5 py-0.5 text-xs font-semibold text-brand-warning">
-                Requiere receta
-              </span>
-            )}
-          </div>
+      <div className="col-start-2 row-start-1 min-w-0 self-center sm:self-start">
+        <Link
+          to={`/shop/${id_producto}`}
+          className="block wrap-break-word text-sm font-semibold text-brand-foreground transition-colors hover:text-brand-primary sm:text-base"
+        >
+          {nombre}
+        </Link>
+        <p className="mt-1 text-sm text-brand-muted-foreground">
+          {formatPrice(precio)} c/u
+        </p>
+        {requiere_receta && (
+          <span className="mt-1 inline-flex rounded-full bg-brand-warning-soft px-2.5 py-0.5 text-xs font-semibold text-brand-warning">
+            Requiere receta
+          </span>
+        )}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => onRemove(id_producto)}
+        aria-label={`Quitar ${nombre} del carrito`}
+        className="col-start-3 row-start-1 inline-flex size-11 items-center justify-center rounded-xl bg-brand-muted text-brand-muted-foreground transition-colors hover:bg-brand-danger-soft hover:text-brand-danger focus-visible:outline-2 focus-visible:outline-brand-ring sm:size-9 sm:bg-transparent"
+      >
+        <Trash2 aria-hidden="true" className="size-4 sm:size-5" />
+      </button>
+
+      <div className="col-span-full row-start-2 flex items-center justify-between gap-3 border-t border-brand-border pt-3 sm:col-span-2 sm:col-start-2 sm:border-0 sm:pt-0">
+        <div className="flex shrink-0 items-center rounded-full border border-brand-border">
           <button
             type="button"
-            onClick={() => onRemove(id_producto)}
-            aria-label={`Quitar ${nombre} del carrito`}
-            className="rounded-lg p-2 text-brand-muted-foreground transition-colors hover:bg-brand-danger-soft hover:text-brand-danger"
+            onClick={() => onQuantityChange(id_producto, cantidad - 1)}
+            disabled={cantidad <= 1}
+            aria-label="Disminuir cantidad"
+            className={stepperBtn}
           >
-            <Trash2 className="h-5 w-5" />
+            <span className={stepperIcon}>
+              <Minus aria-hidden="true" className="size-4" />
+            </span>
+          </button>
+          <span className="min-w-6 px-1 text-center text-sm font-semibold tabular-nums text-brand-foreground" aria-live="polite">
+            {cantidad}
+          </span>
+          <button
+            type="button"
+            onClick={() => onQuantityChange(id_producto, cantidad + 1)}
+            disabled={sinMasStock}
+            aria-label="Aumentar cantidad"
+            className={stepperBtn}
+          >
+            <span className={stepperIcon}>
+              <Plus aria-hidden="true" className="size-4" />
+            </span>
           </button>
         </div>
-
-        <div className="mt-auto flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onQuantityChange(id_producto, cantidad - 1)}
-              disabled={cantidad <= 1}
-              aria-label="Disminuir cantidad"
-              className={stepperBtn}
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span
-              className="w-8 text-center font-semibold text-brand-foreground"
-              aria-live="polite"
-            >
-              {cantidad}
-            </span>
-            <button
-              type="button"
-              onClick={() => onQuantityChange(id_producto, cantidad + 1)}
-              disabled={sinMasStock}
-              aria-label="Aumentar cantidad"
-              className={stepperBtn}
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-          <p className="text-lg font-bold text-brand-foreground">
-            {formatPrice(precio * cantidad)}
-          </p>
-        </div>
+        <p className="min-w-0 text-right font-bold wrap-break-word tabular-nums text-brand-foreground sm:text-lg">
+          <span className="sr-only">Subtotal: </span>
+          {formatPrice(precio * cantidad)}
+        </p>
       </div>
     </div>
   );

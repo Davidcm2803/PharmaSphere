@@ -5,14 +5,14 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class DetalleCompraIn(BaseModel):
-    id_producto: int
+    id_producto: int = Field(ge=1)
     cantidad: int = Field(gt=0)
     costo_unitario: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
 
 
 class CompraCreate(BaseModel):
-    id_proveedor: int
-    id_sucursal: int
+    id_proveedor: int = Field(ge=1)
+    id_sucursal: int = Field(ge=1)
     id_usuario: int | None = None
     detalles: list[DetalleCompraIn] = Field(min_length=1)
 
@@ -31,7 +31,7 @@ class LoteRecibido(BaseModel):
 
 
 class RecepcionLinea(BaseModel):
-    id_producto: int
+    id_producto: int = Field(ge=1)
     lotes: list[LoteRecibido] = Field(min_length=1)
 
 

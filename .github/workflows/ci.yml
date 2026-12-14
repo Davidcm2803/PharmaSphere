@@ -27,7 +27,7 @@ jobs:
 
     env:
       DATABASE_URL: postgresql://pharma_user:pharma_pass@localhost:5432/pharmasphere
-      SECRET_KEY: ci-secret-key
+      SECRET_KEY: ci-secret-key-with-at-least-32-characters-for-hs256
       PGPASSWORD: pharma_pass
 
     defaults:
