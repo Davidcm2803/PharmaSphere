@@ -1,0 +1,42 @@
+# Variables de entorno y secretos (raíz y subproyectos)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Respaldos y dumps de base de datos (pueden contener PII y hashes)
+respaldo.sql
+*respaldo*.sql
+*backup*.sql
+*.dump
+*.sql.gz
+*.bak
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+
+# Node / Frontend
+node_modules/
+dist/
+build/
+*.log
+npm-debug.log*
+
+# Archivos privados subidos por usuarios
+backend/storage/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
