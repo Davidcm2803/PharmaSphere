@@ -17,6 +17,7 @@ from app.db.base import Base
 from app.db.session import engine, SessionLocal
 from app.middlewares.auth_middleware import AuthMiddleware
 from app.middlewares.error_handler import register_exception_handlers
+from app.middlewares.security_headers import SecurityHeadersMiddleware
 from app.routes import (
     ai_cliente_routes,
     ai_routes,
@@ -33,7 +34,7 @@ from app.routes import (
     sales_routes,
     suppliers_routes,
 )
-from app.services.embedding_service import cargar_carpeta
+from app.services.embedding_service import cargar_carpeta, indexar_productos
 
 logger = logging.getLogger(__name__)
 
@@ -203,10 +204,12 @@ async def lifespan(app: FastAPI):
 
             try:
                 documentos = cargar_carpeta(db, carpeta_demo)
+                productos_idx = indexar_productos(db)
 
                 logger.info(
-                    "Carga RAG finalizada. Documentos nuevos: %s",
+                    "Carga RAG finalizada. Documentos nuevos: %s · Productos indexados: %s",
                     len(documentos),
+                    productos_idx,
                 )
                 break
 
@@ -236,6 +239,8 @@ async def lifespan(app: FastAPI):
 
     yield
 
+
+_IS_PRODUCTION = settings.environment.lower() == "production"
 
 app = FastAPI(
     title="PharmaSphere API",
@@ -273,8 +278,9 @@ Consulte el endpoint de autenticación cuando necesite iniciar sesión.
 """,
     version="1.0.0",
     openapi_tags=TAGS_METADATA,
-    docs_url="/docs",
-    redoc_url="/redoc",
+    docs_url=None if _IS_PRODUCTION else "/docs",
+    redoc_url=None if _IS_PRODUCTION else "/redoc",
+    openapi_url=None if _IS_PRODUCTION else "/openapi.json",
     lifespan=lifespan,
 )
 
@@ -435,13 +441,18 @@ register_exception_handlers(app)
 
 app.add_middleware(AuthMiddleware)
 app.add_middleware(LoggingMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
+
+_CORS_ORIGINS = [
+    origin.strip() for origin in settings.cors_origins.split(",") if origin.strip()
+]
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=_CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 
@@ -562,9 +573,12 @@ app.include_router(
 @app.get(
     "/health",
     summary="Verificar el estado del backend",
-    description="Comprueba que la API está funcionando y devuelve información del entorno.",
+    description="Comprueba que la API está funcionando.",
 )
 def health_check():
+    if settings.environment.lower() == "production":
+        return {"status": "ok"}
+
     try:
         redis_ok = cache.ping()
     except Exception:

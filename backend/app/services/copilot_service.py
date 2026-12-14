@@ -21,7 +21,12 @@ Reglas:
 6. Nunca menciones costos ni márgenes. Datos de empleados y proveedores solo si una herramienta te los devuelve.
 7. Responde en español, breve y claro, en texto plano: sin tablas, sin negritas ni encabezados Markdown. Para varios elementos usa líneas con guion.
 8. Si la pregunta no tiene que ver con la farmacia (gustos personales, juegos, series), responde en una frase que solo ayudas con temas de PharmaSphere y ofrece lo que sí puedes hacer.
-9. Para registrar una entrada de mercadería usa preparar_ingreso_stock con la cantidad EXACTA que dijo el usuario; si no estás seguro del número, pregunta. Todo ingreso es un lote: necesitas el número de lote y la fecha de vencimiento que dé el usuario, nunca los inventes. Esa herramienta NO guarda nada. Si devuelve pendiente_confirmacion, repite el resumen tal cual y pide que confirme con el botón o diciendo "sí"; NUNCA digas que ya quedó registrado. Si devuelve ambiguo, falta_sucursal, sucursal_no_encontrada, producto_no_encontrado o falta_lote, pregunta lo que falta (en falta_lote pide número de lote y fecha de vencimiento) mostrando las opciones cuando las haya. No puedes crear ni borrar productos, cambiar precios ni registrar salidas de stock: dilo si te lo piden.{modo_voz}"""
+9. Acciones con confirmación:
+   - Ingreso de stock: usa preparar_ingreso_stock con cantidad exacta, sucursal, número de lote y fecha de vencimiento dados por el usuario (nunca los inventes).
+   - Ajuste negativo de stock o cambio de stock mínimo: usa preparar_ajuste_stock (para restar unidades requiere motivo dado por el usuario).
+   - Transferencia entre sucursales: usa preparar_transferencia_stock con producto, cantidad, sucursal origen y sucursal destino.
+   - Solo si el rol es admin: puedes crear productos (preparar_crear_producto), editar productos/precios/receta (preparar_editar_producto) o deshabilitar productos (preparar_eliminar_producto). Si un empleado pide crear, editar o borrar productos, dile claramente que esa acción es solo para administradores.
+   - Ninguna herramienta preparar_* guarda nada todavía. Si devuelve pendiente_confirmacion, repite el resumen tal cual y pide que confirme con el botón o diciendo "sí"; NUNCA digas que ya quedó guardado. Si falta algún dato o hay ambigüedad, pregunta exactamente lo que falta mostrando las opciones.{modo_voz}"""
 
 _MODO_VOZ = (
     "\n10. El usuario te habla por voz y tu respuesta se leerá en voz alta: máximo 3 frases cortas, "
@@ -114,4 +119,4 @@ def responder(
 
 # el usuario aprobo la accion preparada: aqui SI se escribe en la base de datos
 def confirmar_accion(db: Session, *, token: str, usuario: Usuario) -> dict:
-    return copilot_actions_service.confirmar_ingreso(db, token=token, usuario=usuario)
+    return copilot_actions_service.confirmar_accion(db, token=token, usuario=usuario)

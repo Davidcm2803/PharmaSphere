@@ -372,13 +372,13 @@ def test_usuario_cliente_queda_enlazado_a_su_registro(client, admin):
     assert [c["id_cliente"] for c in resp.json()["items"]] == [id_cliente]
 
 
-def test_cliente_creado_en_mostrador_se_enlaza_al_registrarse(client, admin):
-    id_cliente = crear(client, admin, nombre="Pedro Vega", correo="pedro@mail.com").json()["id_cliente"]
+def test_cliente_creado_en_mostrador_no_se_enlaza_sin_verificar_correo(client, admin):
+    crear(client, admin, nombre="Pedro Vega", correo="pedro@mail.com")
     reg = client.post(
         "/api/auth/register",
         json={"nombre": "Pedro Vega", "correo": "pedro@mail.com", "password": "password123"},
     )
-    assert reg.json()["id_cliente"] == id_cliente
+    assert reg.status_code == 409
 
 
 def test_no_se_elimina_cliente_con_cuenta_de_usuario(client, admin):

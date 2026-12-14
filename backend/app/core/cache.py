@@ -74,6 +74,23 @@ def set_json(key: str, value: Any, ttl: int) -> None:
         _fail(exc)
 
 
+# Reclama una clave de forma atómica (SET NX EX). Devuelve True si se reclamó,
+# False si ya existía, o None si Redis no está disponible.
+def claim_once(key: str, ttl: int) -> Optional[bool]:
+    client = _get_client()
+    if client is None:
+        return None
+    try:
+        return bool(client.set(_k(key), "1", nx=True, ex=ttl))
+    except Exception as exc:
+        _fail(exc)
+        return None
+
+
+def release_claim(key: str) -> None:
+    delete(key)
+
+
 # Borra una o varias claves exactas.
 def delete(*keys: str) -> None:
     client = _get_client()

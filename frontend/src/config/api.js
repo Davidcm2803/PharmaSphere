@@ -13,7 +13,8 @@ export const ENDPOINTS = {
   AUTH_REGISTER: "/auth/register", // POST
   AUTH_LOGIN: "/auth/login", // POST
   AUTH_FIREBASE: "/auth/firebase", // POST { id_token, nombre? }
-  AUTH_ME: "/auth/me", // GET (requiere token)
+  AUTH_LOGOUT: "/auth/logout", // POST (revoca token y borra cookie HttpOnly)
+  AUTH_ME: "/auth/me", // GET (requiere sesión)
   AUTH_USERS: "/auth/users", // GET (solo admin)
   PRODUCTS: "/products", // GET público | POST admin | /{id}: GET, PUT, DELETE
   PRODUCT_IMAGE: "/products/image", // POST multipart (admin) -> { imagen_url }
@@ -67,11 +68,14 @@ export const ENDPOINTS = {
   REPORTS_EXPORT: "/reports/export", // GET CSV ?tipo=ventas|productos|sucursales|inventario
 };
 
-const TOKEN_KEY = "pharmasphere_token";
-
-export const getToken = () => localStorage.getItem(TOKEN_KEY);
-export const setToken = (token) => localStorage.setItem(TOKEN_KEY, token);
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+// La sesión se gestiona mediante cookie HttpOnly emitida por el backend (sin localStorage)
+export const clearLegacyToken = () => {
+  try {
+    localStorage.removeItem("pharmasphere_token");
+  } catch {
+    // localStorage no disponible
+  }
+};
 
 export const CONNECTION_ERROR_MESSAGE = "No pudimos conectarnos. Inténtalo de nuevo en unos momentos.";
 const SERVER_ERROR_MESSAGE = "El servicio no está disponible en este momento. Inténtalo de nuevo más tarde.";
@@ -94,7 +98,10 @@ export class ApiError extends Error {
 async function request(path, options, fallback) {
   let response;
   try {
-    response = await fetch(`${API_URL}${path}`, options);
+    response = await fetch(`${API_URL}${path}`, {
+      credentials: "include",
+      ...options,
+    });
   } catch (cause) {
     throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
   }
@@ -116,12 +123,10 @@ async function request(path, options, fallback) {
 
 export async function apiFetch(
   path,
-  { method = "GET", body, auth = true } = {},
+  { method = "GET", body } = {},
 ) {
   const isForm = body instanceof FormData;
   const headers = isForm ? {} : { "Content-Type": "application/json" };
-  const token = getToken();
-  if (auth && token) headers.Authorization = `Bearer ${token}`;
 
   const response = await request(path, {
     method,
@@ -136,10 +141,7 @@ export async function apiFetch(
 }
 
 export async function apiDownload(path, filename) {
-  const token = getToken();
-  const response = await request(path, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  }, "No pudimos descargar el archivo.");
+  const response = await request(path, {}, "No pudimos descargar el archivo.");
   const blob = await response.blob().catch((cause) => {
     throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
   });
@@ -153,24 +155,23 @@ export async function apiDownload(path, filename) {
   URL.revokeObjectURL(url);
 }
 
-// Abre en otra pestaña un archivo protegido (manda el token; un <a href> no puede)
+// Abre o descarga un archivo protegido usando la sesión en cookie HttpOnly.
+// Los PDF se descargan para evitar ejecución en el visor embebido; las imágenes se abren con noopener,noreferrer.
 export async function apiOpenFile(path) {
-  // La pestaña se abre antes del await para que el navegador no la bloquee
-  const tab = window.open("", "_blank");
-  try {
-    const token = getToken();
-    const response = await request(path, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    }, "No pudimos abrir el archivo.");
-    const blob = await response.blob().catch((cause) => {
-      throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
-    });
-    const url = URL.createObjectURL(blob);
-    if (tab) tab.location.href = url;
-    else window.open(url, "_blank");
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } catch (error) {
-    tab?.close();
-    throw error;
+  const response = await request(path, {}, "No pudimos abrir el archivo.");
+  const blob = await response.blob().catch((cause) => {
+    throw new ApiError(CONNECTION_ERROR_MESSAGE, { cause });
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  if (blob.type === "application/pdf") {
+    a.download = "receta.pdf";
   }
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

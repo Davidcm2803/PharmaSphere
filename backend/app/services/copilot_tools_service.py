@@ -1,6 +1,7 @@
 import logging
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
 from typing import Any, Callable, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
@@ -13,6 +14,7 @@ from app.services import (
     forecast_service,
     inventory_service,
     lot_service,
+    product_service,
     rag_service,
     report_service,
     sales_service,
@@ -492,6 +494,394 @@ def _preparar_ingreso_stock(ctx: Contexto, args: dict) -> Resultado:
     return datos, []
 
 
+def _resolver_producto(db: Session, nombre: str) -> Tuple[Optional[dict], Optional[dict]]:
+    candidatos = directory_service.find_products(db, nombre)
+    if not candidatos and " " in nombre:
+        candidatos = directory_service.find_products(db, nombre.split()[0])
+    if not candidatos:
+        return None, {
+            "estado": "producto_no_encontrado",
+            "nota": "No existe un producto activo con ese nombre. No lo inventes: díselo al usuario.",
+        }
+    producto, _ = _elegir(nombre, candidatos)
+    if producto is None:
+        return None, {
+            "estado": "ambiguo",
+            "opciones": [c["nombre"] for c in candidatos],
+            "nota": "Pregunta al usuario cuál de estos productos es.",
+        }
+    return producto, None
+
+
+def _resolver_sucursal(
+    db: Session, pedida: str, *, etiqueta: str = "sucursal"
+) -> Tuple[Optional[dict], Optional[dict]]:
+    activas = directory_service.list_branches(db, solo_activas=True)
+    if not activas:
+        return None, {"estado": "sin_sucursales", "nota": "No hay sucursales activas."}
+    opciones = [s["nombre"] for s in activas]
+    if pedida:
+        coinciden = [s for s in activas if pedida.lower() in s["nombre"].lower()]
+        if not coinciden:
+            return None, {"estado": "sucursal_no_encontrada", "campo": etiqueta, "opciones": opciones}
+        sucursal, _ = _elegir(pedida, coinciden)
+        if sucursal is None:
+            return None, {
+                "estado": "ambiguo",
+                "campo": etiqueta,
+                "opciones": [s["nombre"] for s in coinciden],
+            }
+        return sucursal, None
+    if len(activas) == 1:
+        return activas[0], None
+    return None, {
+        "estado": "falta_sucursal",
+        "campo": etiqueta,
+        "opciones": opciones,
+        "nota": f"Pregunta cuál es la {etiqueta}.",
+    }
+
+
+def _decimal_positivo(valor, nombre: str, *, permitir_cero: bool = False) -> Decimal:
+    if isinstance(valor, bool):
+        raise ArgumentoInvalidoError(f"{nombre} debe ser un número válido")
+    try:
+        dec = Decimal(str(valor)).quantize(Decimal("0.01"))
+    except (InvalidOperation, ValueError):
+        raise ArgumentoInvalidoError(f"{nombre} debe ser un número válido")
+    if permitir_cero:
+        if dec < 0:
+            raise ArgumentoInvalidoError(f"{nombre} no puede ser negativo")
+    elif dec <= 0:
+        raise ArgumentoInvalidoError(f"{nombre} debe ser mayor que 0")
+    return dec
+
+
+def _preparar_ajuste_stock(ctx: Contexto, args: dict) -> Resultado:
+    nombre = str(args.get("nombre_producto") or "").strip()
+    if not nombre:
+        raise ArgumentoInvalidoError("Falta el nombre del producto")
+
+    cantidad_raw = args.get("cantidad")
+    stock_minimo_raw = args.get("stock_minimo")
+    cantidad = 0
+    if cantidad_raw is not None:
+        if isinstance(cantidad_raw, bool) or (
+            isinstance(cantidad_raw, float) and not cantidad_raw.is_integer()
+        ):
+            raise ArgumentoInvalidoError("La cantidad debe ser un número entero")
+        try:
+            cantidad = int(cantidad_raw)
+        except (TypeError, ValueError):
+            raise ArgumentoInvalidoError("La cantidad debe ser un número entero")
+        if cantidad > 0:
+            raise ArgumentoInvalidoError(
+                "Para sumar stock usa preparar_ingreso_stock (requiere lote y vencimiento). "
+                "Aquí usa un entero negativo para restar unidades, o 0 si solo cambias stock_minimo."
+            )
+        if cantidad < -settings.copilot_max_ingreso:
+            raise ArgumentoInvalidoError(
+                f"No se pueden retirar más de {settings.copilot_max_ingreso} unidades a la vez"
+            )
+
+    stock_minimo = None
+    if stock_minimo_raw is not None:
+        if isinstance(stock_minimo_raw, bool):
+            raise ArgumentoInvalidoError("stock_minimo debe ser un entero >= 0")
+        try:
+            stock_minimo = int(stock_minimo_raw)
+        except (TypeError, ValueError):
+            raise ArgumentoInvalidoError("stock_minimo debe ser un entero >= 0")
+        if stock_minimo < 0:
+            raise ArgumentoInvalidoError("stock_minimo no puede ser negativo")
+
+    if cantidad == 0 and stock_minimo is None:
+        raise ArgumentoInvalidoError(
+            "Indica una cantidad negativa a retirar o un nuevo stock_minimo"
+        )
+
+    motivo = str(args.get("motivo") or "").strip() or None
+    if cantidad < 0 and (not motivo or len(motivo) < 3):
+        return {
+            "estado": "falta_motivo",
+            "nota": "Pregunta al usuario el motivo del retiro o ajuste (ej. merma, daño, conteo físico). No lo inventes.",
+        }, []
+
+    producto, err = _resolver_producto(ctx.db, nombre)
+    if err:
+        return err, []
+    sucursal, err = _resolver_sucursal(ctx.db, str(args.get("sucursal") or "").strip())
+    if err:
+        return err, []
+
+    filas = inventory_service.get_product_stock(ctx.db, producto["id_producto"])
+    actual = next(
+        (f["cantidad"] for f in filas if f["id_sucursal"] == sucursal["id_sucursal"]), 0
+    )
+    if cantidad < 0 and actual + cantidad < 0:
+        return {
+            "estado": "stock_insuficiente",
+            "stock_actual": actual,
+            "nota": f"En {sucursal['nombre']} solo hay {actual} unidades; no se pueden retirar {abs(cantidad)}.",
+        }, []
+
+    partes = []
+    if cantidad < 0:
+        partes.append(
+            f"Retirar {abs(cantidad)} unidades de {producto['nombre']} en {sucursal['nombre']} "
+            f"(motivo: {motivo}; stock: {actual} → {actual + cantidad})"
+        )
+    if stock_minimo is not None:
+        partes.append(
+            f"Cambiar stock mínimo de {producto['nombre']} en {sucursal['nombre']} a {stock_minimo}"
+        )
+    resumen = ". ".join(partes)
+
+    token = copilot_actions_service.crear_token_ajuste(
+        id_usuario=ctx.id_usuario,
+        id_producto=producto["id_producto"],
+        producto=producto["nombre"],
+        id_sucursal=sucursal["id_sucursal"],
+        sucursal=sucursal["nombre"],
+        cantidad=cantidad,
+        motivo=motivo,
+        stock_minimo=stock_minimo,
+    )
+    return {
+        "estado": "pendiente_confirmacion",
+        "resumen": resumen,
+        "nota": "NADA se ha guardado todavía. Repite el resumen y pide confirmar.",
+        "_accion": {"tipo": "ajuste_stock", "resumen": resumen, "token": token},
+    }, []
+
+
+def _preparar_transferencia_stock(ctx: Contexto, args: dict) -> Resultado:
+    nombre = str(args.get("nombre_producto") or "").strip()
+    if not nombre:
+        raise ArgumentoInvalidoError("Falta el nombre del producto")
+    cantidad = _cantidad_ingreso(args.get("cantidad"))
+
+    producto, err = _resolver_producto(ctx.db, nombre)
+    if err:
+        return err, []
+
+    origen_txt = str(args.get("sucursal_origen") or "").strip()
+    destino_txt = str(args.get("sucursal_destino") or "").strip()
+    if not origen_txt or not destino_txt:
+        activas = [s["nombre"] for s in directory_service.list_branches(ctx.db, solo_activas=True)]
+        return {
+            "estado": "falta_sucursal",
+            "opciones": activas,
+            "nota": "Pregunta cuál es la sucursal de origen y cuál la de destino.",
+        }, []
+
+    origen, err = _resolver_sucursal(ctx.db, origen_txt, etiqueta="sucursal de origen")
+    if err:
+        return err, []
+    destino, err = _resolver_sucursal(ctx.db, destino_txt, etiqueta="sucursal de destino")
+    if err:
+        return err, []
+    if origen["id_sucursal"] == destino["id_sucursal"]:
+        raise ArgumentoInvalidoError("La sucursal de origen y destino deben ser distintas")
+
+    filas = inventory_service.get_product_stock(ctx.db, producto["id_producto"])
+    stock_origen = next(
+        (f["cantidad"] for f in filas if f["id_sucursal"] == origen["id_sucursal"]), 0
+    )
+    stock_destino = next(
+        (f["cantidad"] for f in filas if f["id_sucursal"] == destino["id_sucursal"]), 0
+    )
+    if stock_origen < cantidad:
+        return {
+            "estado": "stock_insuficiente",
+            "stock_origen": stock_origen,
+            "nota": f"En {origen['nombre']} solo hay {stock_origen} unidades disponibles.",
+        }, []
+
+    motivo = str(args.get("motivo") or "").strip() or None
+    resumen = (
+        f"Transferir {cantidad} unidades de {producto['nombre']} "
+        f"de {origen['nombre']} ({stock_origen} → {stock_origen - cantidad}) "
+        f"a {destino['nombre']} ({stock_destino} → {stock_destino + cantidad})"
+    )
+    if motivo:
+        resumen += f" · Motivo: {motivo}"
+
+    token = copilot_actions_service.crear_token_transferencia(
+        id_usuario=ctx.id_usuario,
+        id_producto=producto["id_producto"],
+        producto=producto["nombre"],
+        id_origen=origen["id_sucursal"],
+        origen=origen["nombre"],
+        id_destino=destino["id_sucursal"],
+        destino=destino["nombre"],
+        cantidad=cantidad,
+        motivo=motivo,
+    )
+    return {
+        "estado": "pendiente_confirmacion",
+        "resumen": resumen,
+        "nota": "NADA se ha guardado todavía. Repite el resumen y pide confirmar.",
+        "_accion": {"tipo": "transferencia_stock", "resumen": resumen, "token": token},
+    }, []
+
+
+def _preparar_crear_producto(ctx: Contexto, args: dict) -> Resultado:
+    nombre = str(args.get("nombre") or "").strip()
+    if len(nombre) < 2:
+        raise ArgumentoInvalidoError("El nombre del producto debe tener al menos 2 caracteres")
+    if args.get("precio") is None:
+        return {
+            "estado": "falta_precio",
+            "nota": "Pregunta al usuario el precio de venta del producto. No lo inventes.",
+        }, []
+
+    precio = _decimal_positivo(args.get("precio"), "precio")
+    costo = (
+        _decimal_positivo(args.get("costo"), "costo", permitir_cero=True)
+        if args.get("costo") is not None
+        else Decimal("0")
+    )
+    categoria = str(args.get("categoria") or "").strip() or None
+    descripcion = str(args.get("descripcion") or "").strip() or None
+    requiere_receta = bool(args.get("requiere_receta")) if args.get("requiere_receta") is not None else False
+
+    id_proveedor = None
+    proveedor_nombre = str(args.get("proveedor") or "").strip()
+    if proveedor_nombre:
+        provs = directory_service.list_suppliers(ctx.db, solo_activos=True, q=proveedor_nombre)
+        if not provs:
+            todos = directory_service.list_suppliers(ctx.db, solo_activos=True)
+            return {
+                "estado": "proveedor_no_encontrado",
+                "opciones": [p["nombre"] for p in todos],
+                "nota": "No se encontró ese proveedor activo. Muestra las opciones o crea el producto sin proveedor.",
+            }, []
+        elegido, _ = _elegir(proveedor_nombre, provs)
+        if elegido is None:
+            return {
+                "estado": "ambiguo",
+                "opciones": [p["nombre"] for p in provs],
+                "nota": "Pregunta cuál proveedor es.",
+            }, []
+        id_proveedor = elegido["id_proveedor"]
+
+    detalles = [f"precio ₡{float(precio):,.2f}"]
+    if categoria:
+        detalles.append(f"categoría {categoria}")
+    detalles.append("requiere receta" if requiere_receta else "venta libre")
+    if proveedor_nombre and id_proveedor:
+        detalles.append(f"proveedor {proveedor_nombre}")
+    resumen = f"Crear producto «{nombre}» ({', '.join(detalles)})"
+
+    token = copilot_actions_service.crear_token_crear_producto(
+        id_usuario=ctx.id_usuario,
+        nombre=nombre,
+        precio=precio,
+        costo=costo,
+        categoria=categoria,
+        descripcion=descripcion,
+        requiere_receta=requiere_receta,
+        id_proveedor=id_proveedor,
+    )
+    return {
+        "estado": "pendiente_confirmacion",
+        "resumen": resumen,
+        "nota": "NADA se ha guardado todavía. Repite el resumen y pide confirmar.",
+        "_accion": {"tipo": "crear_producto", "resumen": resumen, "token": token},
+    }, []
+
+
+def _preparar_editar_producto(ctx: Contexto, args: dict) -> Resultado:
+    nombre_actual = str(args.get("nombre_producto") or "").strip()
+    if not nombre_actual:
+        raise ArgumentoInvalidoError("Falta el nombre del producto a editar")
+
+    producto_ref, err = _resolver_producto(ctx.db, nombre_actual)
+    if err:
+        return err, []
+
+    producto_db = product_service.get_product(ctx.db, producto_ref["id_producto"], only_active=False)
+    if producto_db is None:
+        return {"estado": "producto_no_encontrado"}, []
+
+    cambios: dict[str, Any] = {}
+    descripciones: List[str] = []
+
+    if args.get("nuevo_nombre"):
+        nuevo = str(args["nuevo_nombre"]).strip()
+        if len(nuevo) < 2:
+            raise ArgumentoInvalidoError("El nuevo nombre debe tener al menos 2 caracteres")
+        cambios["nombre"] = nuevo
+        descripciones.append(f"nombre: «{producto_db.nombre}» → «{nuevo}»")
+    if args.get("precio") is not None:
+        nuevo_precio = _decimal_positivo(args["precio"], "precio")
+        cambios["precio"] = nuevo_precio
+        descripciones.append(f"precio: ₡{float(producto_db.precio):,.2f} → ₡{float(nuevo_precio):,.2f}")
+    if args.get("costo") is not None:
+        nuevo_costo = _decimal_positivo(args["costo"], "costo", permitir_cero=True)
+        cambios["costo"] = nuevo_costo
+        descripciones.append("costo actualizado")
+    if args.get("categoria") is not None:
+        cat = str(args["categoria"]).strip() or None
+        cambios["categoria"] = cat
+        descripciones.append(f"categoría → {cat or 'sin categoría'}")
+    if args.get("descripcion") is not None:
+        desc = str(args["descripcion"]).strip() or None
+        cambios["descripcion"] = desc
+        descripciones.append("descripción actualizada")
+    if args.get("requiere_receta") is not None:
+        req = bool(args["requiere_receta"])
+        cambios["requiere_receta"] = req
+        descripciones.append("requiere receta" if req else "venta libre")
+
+    if not cambios:
+        raise ArgumentoInvalidoError(
+            "Indica al menos un campo a modificar (precio, nuevo_nombre, categoria, descripcion, requiere_receta o costo)"
+        )
+
+    resumen = f"Editar «{producto_db.nombre}»: " + "; ".join(descripciones)
+    token = copilot_actions_service.crear_token_editar_producto(
+        id_usuario=ctx.id_usuario,
+        id_producto=producto_db.id_producto,
+        producto=producto_db.nombre,
+        cambios=cambios,
+    )
+    return {
+        "estado": "pendiente_confirmacion",
+        "resumen": resumen,
+        "nota": "NADA se ha guardado todavía. Repite el resumen y pide confirmar.",
+        "_accion": {"tipo": "editar_producto", "resumen": resumen, "token": token},
+    }, []
+
+
+def _preparar_eliminar_producto(ctx: Contexto, args: dict) -> Resultado:
+    nombre = str(args.get("nombre_producto") or "").strip()
+    if not nombre:
+        raise ArgumentoInvalidoError("Falta el nombre del producto a deshabilitar")
+
+    producto, err = _resolver_producto(ctx.db, nombre)
+    if err:
+        return err, []
+
+    stock_total = product_service.get_stock_total(ctx.db, producto["id_producto"])
+    aviso_stock = (
+        f" (tiene {stock_total} unidades en inventario)" if stock_total > 0 else " (sin stock actual)"
+    )
+    resumen = f"Deshabilitar producto «{producto['nombre']}» del catálogo{aviso_stock}"
+    token = copilot_actions_service.crear_token_eliminar_producto(
+        id_usuario=ctx.id_usuario,
+        id_producto=producto["id_producto"],
+        producto=producto["nombre"],
+    )
+    return {
+        "estado": "pendiente_confirmacion",
+        "resumen": resumen,
+        "nota": "NADA se ha guardado todavía. Repite el resumen y pide confirmar.",
+        "_accion": {"tipo": "eliminar_producto", "resumen": resumen, "token": token},
+    }, []
+
+
 # registro 
 
 
@@ -757,6 +1147,100 @@ HERRAMIENTAS = {
                 ["nombre_producto", "cantidad"],
             ),
             _preparar_ingreso_stock,
+        ),
+        Herramienta(
+            "preparar_ajuste_stock",
+            "Prepara un ajuste negativo de stock (merma, daño, conteo físico) o "
+            "cambio de stock mínimo en una sucursal. NO guarda nada hasta confirmar. "
+            "Para sumar stock usa preparar_ingreso_stock.",
+            _params(
+                {
+                    "nombre_producto": {"type": "string", "description": "Nombre del producto"},
+                    "cantidad": {
+                        "type": "integer",
+                        "description": "Entero negativo para retirar unidades (ej. -5), o 0 si solo cambia stock_minimo",
+                    },
+                    "sucursal": {"type": "string", "description": "Nombre de la sucursal"},
+                    "motivo": {
+                        "type": "string",
+                        "description": "Motivo obligatorio si cantidad < 0 (ej. 'Merma por daño')",
+                    },
+                    "stock_minimo": {
+                        "type": "integer",
+                        "description": "Nuevo stock mínimo (>= 0), opcional",
+                    },
+                },
+                ["nombre_producto"],
+            ),
+            _preparar_ajuste_stock,
+        ),
+        Herramienta(
+            "preparar_transferencia_stock",
+            "Prepara una transferencia de unidades de un producto entre dos sucursales "
+            "activas. NO guarda nada hasta que el usuario confirme.",
+            _params(
+                {
+                    "nombre_producto": {"type": "string", "description": "Nombre del producto"},
+                    "cantidad": {"type": "integer", "description": "Unidades a transferir (> 0)"},
+                    "sucursal_origen": {"type": "string", "description": "Sucursal desde donde sale"},
+                    "sucursal_destino": {"type": "string", "description": "Sucursal hacia donde va"},
+                    "motivo": {"type": "string", "description": "Motivo opcional"},
+                },
+                ["nombre_producto", "cantidad"],
+            ),
+            _preparar_transferencia_stock,
+        ),
+        Herramienta(
+            "preparar_crear_producto",
+            "Prepara la creación de un producto nuevo en el catálogo. NO guarda nada "
+            "hasta confirmar. Solo para administradores.",
+            _params(
+                {
+                    "nombre": {"type": "string", "description": "Nombre del producto"},
+                    "precio": {"type": "number", "description": "Precio de venta (> 0)"},
+                    "categoria": {"type": "string", "description": "Categoría, opcional"},
+                    "descripcion": {"type": "string", "description": "Descripción breve, opcional"},
+                    "costo": {"type": "number", "description": "Costo unitario (>= 0), opcional"},
+                    "requiere_receta": {"type": "boolean", "description": "true si requiere receta"},
+                    "proveedor": {"type": "string", "description": "Nombre del proveedor, opcional"},
+                },
+                ["nombre"],
+            ),
+            _preparar_crear_producto,
+            solo_admin=True,
+        ),
+        Herramienta(
+            "preparar_editar_producto",
+            "Prepara la edición de un producto existente (precio, nombre, categoría, "
+            "descripción, requiere_receta o costo). NO guarda nada hasta confirmar. "
+            "Solo para administradores.",
+            _params(
+                {
+                    "nombre_producto": {"type": "string", "description": "Nombre actual del producto"},
+                    "nuevo_nombre": {"type": "string", "description": "Nuevo nombre, opcional"},
+                    "precio": {"type": "number", "description": "Nuevo precio (> 0), opcional"},
+                    "costo": {"type": "number", "description": "Nuevo costo (>= 0), opcional"},
+                    "categoria": {"type": "string", "description": "Nueva categoría, opcional"},
+                    "descripcion": {"type": "string", "description": "Nueva descripción, opcional"},
+                    "requiere_receta": {"type": "boolean", "description": "Cambiar si requiere receta"},
+                },
+                ["nombre_producto"],
+            ),
+            _preparar_editar_producto,
+            solo_admin=True,
+        ),
+        Herramienta(
+            "preparar_eliminar_producto",
+            "Prepara la deshabilitación (borrado lógico) de un producto activo del catálogo. "
+            "NO borra nada hasta que el usuario confirme. Solo para administradores.",
+            _params(
+                {
+                    "nombre_producto": {"type": "string", "description": "Nombre del producto a deshabilitar"},
+                },
+                ["nombre_producto"],
+            ),
+            _preparar_eliminar_producto,
+            solo_admin=True,
         ),
     ]
 }

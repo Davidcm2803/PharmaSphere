@@ -2,7 +2,7 @@ import os
 
 #Variables minimas para que Settings cargue aunque no exista .env (van ANTES de importar la app)
 os.environ.setdefault("DATABASE_URL", "sqlite://")
-os.environ.setdefault("SECRET_KEY", "clave-solo-para-tests")
+os.environ.setdefault("SECRET_KEY", "clave-solo-para-tests-con-al-menos-32-caracteres")
 
 import pytest
 from fastapi.testclient import TestClient
@@ -318,3 +318,78 @@ def test_error_de_validacion_tiene_formato_uniforme(client):
     assert body["success"] is False
     assert body["status_code"] == 422
     assert isinstance(body["details"], list)
+
+
+# Seguridad: prevención de account takeover, revocación de sesión, cookie HttpOnly y cabeceras
+def test_registro_no_secuestra_cliente_existente_de_mostrador(client):
+    from app.models.customer_model import Cliente
+
+    db = TestingSessionLocal()
+    db.add(Cliente(nombre="Cliente Mostrador", correo="victima@mail.com", cedula="1-9999-9999"))
+    db.commit()
+    db.close()
+
+    resp = client.post(
+        "/api/auth/register",
+        json={"nombre": "Atacante", "correo": "victima@mail.com", "password": "password123"},
+    )
+    assert resp.status_code == 409
+
+
+def test_firebase_no_verificado_no_secuestra_cliente_de_mostrador(client, monkeypatch):
+    from app.models.customer_model import Cliente
+
+    db = TestingSessionLocal()
+    db.add(Cliente(nombre="Cliente Mostrador", correo="victima@mail.com", cedula="1-9999-9999"))
+    db.commit()
+    db.close()
+
+    fake_firebase(
+        monkeypatch,
+        {"uid": "uid-atacante", "email": "victima@mail.com", "email_verified": False},
+    )
+    resp = client.post("/api/auth/firebase", json=FIREBASE_BODY)
+    assert resp.status_code == 409
+
+
+def test_firebase_verificado_si_vincula_cliente_de_mostrador(client, monkeypatch):
+    from app.models.customer_model import Cliente
+
+    db = TestingSessionLocal()
+    cliente = Cliente(nombre="Cliente Mostrador", correo="dueno@mail.com", cedula="1-8888-8888")
+    db.add(cliente)
+    db.commit()
+    id_cliente = cliente.id_cliente
+    db.close()
+
+    fake_firebase(
+        monkeypatch,
+        {"uid": "uid-dueno", "email": "dueno@mail.com", "email_verified": True},
+    )
+    resp = client.post("/api/auth/firebase", json=FIREBASE_BODY)
+    assert resp.status_code == 200
+    assert resp.json()["user"]["id_cliente"] == id_cliente
+
+
+def test_logout_revoca_jwt_y_limpia_cookie(client):
+    login_resp = registrar_y_loguear(client)
+    token = login_resp.json()["access_token"]
+
+    # La cookie HttpOnly permite autenticar /me sin header Authorization
+    assert client.get("/api/auth/me").status_code == 200
+
+    logout_resp = client.post("/api/auth/logout", headers=auth_header(token))
+    assert logout_resp.status_code == 204
+
+    # El token revocado ya no es aceptado ni por Bearer ni por cookie
+    assert client.get("/api/auth/me", headers=auth_header(token)).status_code == 401
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_cabeceras_de_seguridad_presentes(client):
+    resp = client.get("/health")
+    assert resp.status_code == 200
+    assert resp.headers.get("x-content-type-options") == "nosniff"
+    assert resp.headers.get("x-frame-options") == "DENY"
+    assert resp.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+    assert "content-security-policy" in resp.headers

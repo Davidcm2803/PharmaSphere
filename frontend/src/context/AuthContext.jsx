@@ -2,9 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import {
   ENDPOINTS,
   apiFetch,
-  clearToken,
-  getToken,
-  setToken,
+  clearLegacyToken,
 } from "../config/api";
 import {
   firebaseSignOut,
@@ -17,19 +15,18 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(Boolean(getToken()));
+  const [loading, setLoading] = useState(true);
 
-  // Al cargar la página, si hay token guardado, recupera el usuario
+  // Al cargar la página, limpia cualquier token legado en localStorage y valida la cookie HttpOnly
   useEffect(() => {
-    if (!getToken()) return;
+    clearLegacyToken();
     apiFetch(ENDPOINTS.AUTH_ME)
       .then(setUser)
-      .catch(() => clearToken())
+      .catch(() => setUser(null))
       .finally(() => setLoading(false));
   }, []);
 
-  const applySession = ({ access_token, user }) => {
-    setToken(access_token);
+  const applySession = ({ user }) => {
     setUser(user);
     return user;
   };
@@ -46,7 +43,8 @@ export function AuthProvider({ children }) {
   };
 
   const logout = () => {
-    clearToken();
+    apiFetch(ENDPOINTS.AUTH_LOGOUT, { method: "POST" }).catch(() => {});
+    clearLegacyToken();
     setUser(null);
     firebaseSignOut();
   };

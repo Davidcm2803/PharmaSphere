@@ -26,14 +26,13 @@ categories_router = APIRouter()
 
 
 def get_optional_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> Optional[Usuario]:
-    """Usuario si manda un token válido; None si es visitante. Nunca da error."""
-    if credentials is None:
-        return None
+    """Usuario si manda un token válido (header o cookie); None si es visitante. Nunca da error."""
     try:
-        return get_current_user(credentials, db)
+        return get_current_user(request, credentials, db)
     except HTTPException:
         return None
 
@@ -70,9 +69,18 @@ def list_products(
         )
     is_admin = user is not None and user.rol == "admin"
     use_cache = not is_admin and id_sucursal is None and not solo_con_stock
-    key = "products:list:" + "&".join(
-        f"{k}={v}" for k, v in sorted(request.query_params.multi_items())
-    )
+    # Solo parámetros validados y conocidos entran en la clave de caché
+    cache_params = {
+        "q": q,
+        "categoria": categoria,
+        "precio_min": str(precio_min) if precio_min is not None else None,
+        "precio_max": str(precio_max) if precio_max is not None else None,
+        "requiere_receta": requiere_receta,
+        "orden": orden.value,
+        "page": params.page,
+        "page_size": params.page_size,
+    }
+    key = cache.make_key("products:list", (), cache_params)
     if use_cache:
         hit = cache.get_json(key)
         if hit is not None:

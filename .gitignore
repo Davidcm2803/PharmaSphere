@@ -1,0 +1,31 @@
+# Respaldos y dumps de base de datos (pueden contener PII y hashes)
+respaldo.sql
+*respaldo*.sql
+*backup*.sql
+*.dump
+*.sql.gz
+*.bak
+
+# Variables de entorno y secretos
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+
+# Archivos privados
+backend/storage/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
