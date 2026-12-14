@@ -27,7 +27,12 @@
 ![Redis](https://img.shields.io/badge/Redis-7-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-<br />
+**Backend**
+- FastAPI
+- SQLAlchemy + Alembic
+- Pydantic / Pydantic Settings
+- PostgreSQL
+- Redis
 
 **[Características](#características-principales)** · **[Copilots & RAG](#dual-ai-copilot-y-pipeline-rag)** · **[Arquitectura](#arquitectura-del-sistema)** · **[Seguridad](#seguridad-y-hardening)** · **[Instalación](#guía-de-instalación-y-uso)** · **[API](#documentación-de-la-api)**
 
