@@ -237,15 +237,7 @@ def delete_recipe(db: Session, receta: Receta) -> None:
     _borrar_archivo(archivo)
 
 
-# ---------------------------------------------------------------------------
-# Validación para ventas.
-# El servicio de ventas (issue #12) debe llamar a estas funciones DENTRO de la
-# transacción de la venta:
-#   receta = validar_receta_para_item(db, id_cliente, producto, cantidad)
-#   ... crear la venta ...
-#   if receta is not None: marcar_receta_usada(db, receta, venta.id_venta)
-#   db.commit()   # un solo commit para toda la venta
-# ---------------------------------------------------------------------------
+# validacion de recetas dentro de la transaccion de venta (sin commit)
 def validar_receta_vigente(
     db: Session,
     id_cliente: Optional[int],
@@ -322,10 +314,7 @@ def marcar_receta_usada(
     if receta.cantidad_usada >= receta.cantidad:
         receta.estado = "usada"
 
-# ---------------------------------------------------------------------------
-# Subida y revisión: el cliente sube foto/PDF (queda "pendiente"), el personal
-# la aprueba ("vigente") o la rechaza con motivo ("rechazada").
-# ---------------------------------------------------------------------------
+# subida y revision de recetas (pendiente -> vigente/rechazada)
 _RECETAS_DIR = Path(__file__).resolve().parents[2] / settings.recetas_dir
 VIGENCIA_DIAS = 30
 # El tipo se decide por los primeros bytes, nunca por el nombre ni el content-type

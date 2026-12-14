@@ -1,9 +1,10 @@
 from typing import Optional
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.user_model import Usuario
 from app.services import auth_service
@@ -12,7 +13,17 @@ from app.services import auth_service
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def extract_token(
+    request: Request,
+    credentials: Optional[HTTPAuthorizationCredentials] = None,
+) -> Optional[str]:
+    if credentials is not None and credentials.credentials:
+        return credentials.credentials
+    return request.cookies.get(settings.cookie_name)
+
+
 def get_current_user(
+    request: Request,
     credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
     db: Session = Depends(get_db),
 ) -> Usuario:
@@ -22,10 +33,11 @@ def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
 
-    if credentials is None:
+    token = extract_token(request, credentials)
+    if not token:
         raise unauthorized
 
-    payload = auth_service.decode_access_token(credentials.credentials)
+    payload = auth_service.decode_access_token(token)
     if payload is None or "sub" not in payload:
         raise unauthorized
 

@@ -55,6 +55,7 @@ def _h_empleado(client):
     resp = client.post(
         "/api/auth/login", json={"correo": "empleado@mail.com", "password": "empleado12345"}
     )
+    client.cookies.clear()
     return auth_header(resp.json()["access_token"])
 
 

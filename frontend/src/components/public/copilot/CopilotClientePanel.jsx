@@ -5,10 +5,11 @@ import CopilotClienteInput from "./CopilotClienteInput";
 import CopilotClienteMensaje from "./CopilotClienteMensaje";
 
 const SUGERENCIAS = [
-  "No me he sentido bien, ¿qué puedo hacer?",
-  "¿Tienen ibuprofeno en existencia?",
-  "¿Dónde está la sucursal más cercana?",
-  "Necesito hablar con un farmacéutico",
+  "¿Qué categorías de productos tienen?",
+  "¿Cómo subo una receta médica?",
+  "¿Cuál es el estado de mis pedidos?",
+  "¿Tienen ibuprofeno disponible y cuál es su precio?",
+  "¿Dónde están ubicadas las sucursales?",
 ];
 
 const headerButton =
@@ -41,7 +42,7 @@ export default function CopilotClientePanel({
   return (
     <section
       role="dialog"
-      aria-label="Javier, asistente de bienestar"
+      aria-label="Sofía, asistente de bienestar y guía"
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-brand-card pt-[env(safe-area-inset-top)] text-brand-foreground lg:inset-auto lg:bottom-6 lg:right-6 lg:h-[600px] lg:max-h-[calc(100vh-3rem)] lg:w-[400px] lg:rounded-[28px] lg:border lg:border-brand-border lg:pt-0 lg:shadow-2xl"
     >
       <header className="flex items-center gap-3 border-b border-brand-border px-4 py-3">
@@ -49,9 +50,9 @@ export default function CopilotClientePanel({
           <HeartPulse className="h-5 w-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold">Javier · Asistente de bienestar</h2>
+          <h2 className="text-sm font-semibold">Sofía · Asistente de bienestar</h2>
           <p className="truncate text-xs text-brand-muted-foreground">
-            Dudas sobre productos, sucursales y cómo te sientes
+            Guía de productos, pedidos, recetas y sucursales
           </p>
         </div>
         {messages.length > 0 && (
@@ -68,8 +69,8 @@ export default function CopilotClientePanel({
         {isEmpty && (
           <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
             <p className="text-sm text-brand-muted-foreground">
-              Soy Javier. Puedo orientarte sobre productos, sucursales y cómo te sientes —
-              no reemplazo a un farmacéutico ni a un médico.
+              Soy Sofía. Te guío con productos, precios, cómo subir recetas, tus pedidos y sucursales.
+              Para diagnósticos o dosis, siempre te conecto con un farmacéutico.
             </p>
             <div className="flex flex-col gap-2">
               {SUGERENCIAS.map((s) => (

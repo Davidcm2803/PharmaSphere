@@ -1,10 +1,11 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.rate_limit import limiter
 from app.db.session import get_db
 from app.dependencies.auth_dependencies import require_role
 from app.models.user_model import Usuario
@@ -102,13 +103,16 @@ def _enviar_archivo(receta) -> FileResponse:
     ruta = recipe_service.ruta_archivo(receta) if receta is not None else None
     if ruta is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Archivo no encontrado")
+    media_type = receta.archivo_mime or "application/octet-stream"
+    disposition = "attachment" if media_type == "application/pdf" else "inline"
     return FileResponse(
         ruta,
-        media_type=receta.archivo_mime or "application/octet-stream",
+        media_type=media_type,
         headers={
             "Cache-Control": "no-store",
             "X-Content-Type-Options": "nosniff",
-            "Content-Disposition": "inline",
+            "Content-Security-Policy": "sandbox",
+            "Content-Disposition": disposition,
         },
     )
 
@@ -120,7 +124,9 @@ def _enviar_archivo(receta) -> FileResponse:
     status_code=status.HTTP_201_CREATED,
     summary="Subir receta (queda pendiente de revisión)",
 )
+@limiter.limit("10/minute")
 def upload_my_recipe(
+    request: Request,
     id_producto: int = Form(..., ge=1),
     cantidad: int = Form(1, ge=1, le=MAX_CANTIDAD),
     archivo: UploadFile = File(...),

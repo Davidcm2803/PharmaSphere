@@ -1,0 +1,9 @@
+# Override solo para desarrollo local:
+#   docker compose -f docker-compose.yaml -f docker-compose.dev.yaml up -d
+services:
+  db:
+    volumes:
+      - ./backend/app/db/init/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+
+  backend:
+    command: ["uvicorn", "app.app:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]

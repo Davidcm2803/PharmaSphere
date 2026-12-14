@@ -208,9 +208,7 @@ def test_comprar_como_admin_devuelve_403(client, admin, tienda):
     assert resp.status_code == 403
 
 
-# ---------------------------------------------------------------------------
-# Venta en mostrador y consultas del panel
-# ---------------------------------------------------------------------------
+# mostrador y panel
 def token_empleado(client):
     db = TestingSessionLocal()
     auth_service.create_user(
@@ -220,6 +218,7 @@ def token_empleado(client):
     resp = client.post(
         "/api/auth/login", json={"correo": "empleado@mail.com", "password": "empleado123"}
     )
+    client.cookies.clear()
     return resp.json()["access_token"]
 
 

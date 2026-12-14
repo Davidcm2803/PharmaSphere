@@ -28,6 +28,7 @@ env/
 # Node / Frontend
 node_modules/
 dist/
+frontend/dist/
 build/
 *.log
 npm-debug.log*
