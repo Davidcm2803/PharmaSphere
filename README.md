@@ -1,14 +1,6 @@
 <div align="center">
 
-
-<p align="center">
-  <img
-    src="https://capsule-render.vercel.app/api?type=waving&color=0:0f766e,50:0d9488,100:0284c7&height=210&section=header&text=PharmaSphere&fontSize=62&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Full-Stack%20Pharmacy%20ERP%20%7C%20E-Commerce%20%7C%20Dual%20RAG%20Copilot&descAlignY=62&descSize=17"
-    width="100%"
-    alt="PharmaSphere Banner"
-  />
-</p>
-
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f766e,50:0d9488,100:0284c7&height=210&section=header&text=PharmaSphere&fontSize=62&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Full-Stack%20Pharmacy%20ERP%2C%20E-Commerce%20%26%20Dual%20RAG%20Copilot&descAlignY=62&descSize=17" width="100%" alt="PharmaSphere Banner" />
 
 <br />
 
@@ -29,7 +21,7 @@
 
 <br />
 
-**[Características](#-características-principales)** · **[Copilots & RAG](#-dual-ai-copilot-y-pipeline-rag)** · **[Arquitectura](#-arquitectura-del-sistema)** · **[Seguridad](#-seguridad-y-hardening)** · **[Guía de instalación](#-guía-de-instalación-y-uso)** · **[API](#-documentación-de-la-api)**
+**[Características](#características-principales)** · **[Copilots & RAG](#dual-ai-copilot-y-pipeline-rag)** · **[Arquitectura](#arquitectura-del-sistema)** · **[Seguridad](#seguridad-y-hardening)** · **[Instalación](#guía-de-instalación-y-uso)** · **[API](#documentación-de-la-api)**
 
 </div>
 
@@ -43,12 +35,12 @@ El proyecto está construido con arquitectura por capas, seguridad endurecida de
 
 ---
 
-## ✨ Características principales
+## <img src="https://api.iconify.design/lucide/layers.svg?color=%230d9488" width="22" height="22" align="center" /> Características principales
 
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🛍️ Experiencia Cliente (E-Commerce)</h3>
+      <h3><img src="https://api.iconify.design/lucide/shopping-bag.svg?color=%230d9488" width="18" height="18" align="center" /> Experiencia Cliente (E-Commerce)</h3>
       <ul>
         <li>Catálogo con búsqueda, filtros por categoría, precio, receta y disponibilidad.</li>
         <li>Carrito persistente, selección de sucursal de retiro y checkout en línea.</li>
@@ -58,7 +50,7 @@ El proyecto está construido con arquitectura por capas, seguridad endurecida de
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🏥 Panel Administrativo y POS</h3>
+      <h3><img src="https://api.iconify.design/lucide/building-2.svg?color=%230d9488" width="18" height="18" align="center" /> Panel Administrativo y POS</h3>
       <ul>
         <li><b>Inventario multi-sucursal por lotes (FEFO):</b> entradas, ajustes/mermas, transferencias, alertas de stock bajo y lotes por vencer o vencidos.</li>
         <li><b>Punto de venta (POS):</b> ventas en mostrador con validación transaccional de recetas y stock (<code>SELECT ... FOR UPDATE</code>).</li>
@@ -72,11 +64,11 @@ El proyecto está construido con arquitectura por capas, seguridad endurecida de
 
 ---
 
-## 🤖 Dual AI Copilot y Pipeline RAG
+## <img src="https://api.iconify.design/lucide/bot.svg?color=%230d9488" width="22" height="22" align="center" /> Dual AI Copilot y Pipeline RAG
 
 PharmaSphere separa completamente el asistente interno del asistente público para garantizar privacidad, control de roles y cero alucinaciones:
 
-| Capacidad | 🧑‍💼 Javier · Copilot Admin / Empleados | 🩺 Sofía · Asistente de Bienestar (Cliente) |
+| Capacidad | <img src="https://api.iconify.design/lucide/briefcase.svg?color=%230d9488" width="15" height="15" align="center" /> Javier · Copilot Admin / Empleados | <img src="https://api.iconify.design/lucide/heart-pulse.svg?color=%230d9488" width="15" height="15" align="center" /> Sofía · Asistente de Bienestar (Cliente) |
 | :--- | :--- | :--- |
 | **Audiencia y RBAC** | `admin` y `empleado` (tools sensibles solo `admin`) | `cliente` autenticado |
 | **Base de conocimiento (Qdrant)** | Documentos internos (`manual_*`, `politica_*`, `guia_*`) + públicos + catálogo | Solo documentos públicos (`faq_*`, `ficha_*`) + catálogo (`solo_publico=True`) |
@@ -103,7 +95,7 @@ Al arrancar el backend, `embedding_service` indexa automáticamente los document
 
 ---
 
-## 🏗️ Arquitectura del sistema
+## <img src="https://api.iconify.design/lucide/network.svg?color=%230d9488" width="22" height="22" align="center" /> Arquitectura del sistema
 
 ```mermaid
 flowchart TB
@@ -147,7 +139,7 @@ flowchart TB
 
 ---
 
-## 🔒 Seguridad y Hardening
+## <img src="https://api.iconify.design/lucide/shield-check.svg?color=%230d9488" width="22" height="22" align="center" /> Seguridad y Hardening
 
 - **Autenticación robusta:** sesiones en cookie `HttpOnly; SameSite=Lax` (`Secure` en producción), sin JWT en `localStorage`, revocación de tokens por `jti` al cerrar sesión (`POST /api/auth/logout`), `SECRET_KEY` validada ≥ 32 caracteres y `check_revoked=True` en Firebase Admin.
 - **Prevención de Account Takeover:** los registros sin correo verificado nunca se enlazan automáticamente a perfiles existentes de mostrador.
@@ -158,7 +150,7 @@ flowchart TB
 
 ---
 
-## 🚀 Guía de instalación y uso
+## <img src="https://api.iconify.design/lucide/terminal.svg?color=%230d9488" width="22" height="22" align="center" /> Guía de instalación y uso
 
 ### Prerrequisitos
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) (con Docker Compose v2)
@@ -193,7 +185,7 @@ cd PharmaSphere
    CORS_ORIGINS=http://localhost:5173
    LLM_API_KEY=<tu-api-key-groq-u-openai>
    ```
-   > Puedes generar una `SECRET_KEY` segura con:
+   > Genera una `SECRET_KEY` criptográficamente segura con:
    > `python -c "import secrets; print(secrets.token_hex(32))"`
 
 ### Paso 3: Levantar los servicios con Docker
@@ -232,11 +224,12 @@ Abre la aplicación en **`http://localhost:5173`**.
 | **Empleado (Farmacéutica)** | `maria.rodriguez@pharmasphere.com` | `admin123` |
 | **Empleado (Cajero)** | `carlos.jimenez@pharmasphere.com` | `admin123` |
 
-> ⚠️ Cambia estas contraseñas y no montes `seed.sql` en producción.
+> [!WARNING]
+> Cambia estas credenciales y no montes `seed.sql` en producción.
 
 ---
 
-## 📖 Documentación de la API
+## <img src="https://api.iconify.design/lucide/book-open.svg?color=%230d9488" width="22" height="22" align="center" /> Documentación de la API
 
 Con el backend en ejecución en desarrollo:
 
@@ -269,7 +262,7 @@ Con el backend en ejecución en desarrollo:
 
 ---
 
-## 🧪 Pruebas y calidad (CI/CD)
+## <img src="https://api.iconify.design/lucide/flask-conical.svg?color=%230d9488" width="22" height="22" align="center" /> Pruebas y calidad (CI/CD)
 
 El pipeline de GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) ejecuta automáticamente:
 
@@ -290,7 +283,7 @@ npm run lint
 
 ---
 
-## 🐳 Servicios en Docker
+## <img src="https://api.iconify.design/lucide/container.svg?color=%230d9488" width="22" height="22" align="center" /> Servicios en Docker
 
 | Servicio | Imagen / Tecnología | Puerto local (`127.0.0.1`) | Función |
 | :--- | :--- | :---: | :--- |
@@ -302,7 +295,7 @@ npm run lint
 
 ---
 
-## 📂 Estructura del proyecto
+## <img src="https://api.iconify.design/lucide/folder-tree.svg?color=%230d9488" width="22" height="22" align="center" /> Estructura del proyecto
 
 <details>
 <summary><b>Explorar estructura de carpetas</b></summary>
