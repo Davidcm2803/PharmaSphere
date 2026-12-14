@@ -25,10 +25,7 @@ const emptyForm = {
   motivo: "",
 };
 
-// Gestión de los lotes de un producto en una sucursal:
-// agregar lote, corregir número/vencimiento y dar de baja unidades.
-// `item` = { id_producto, nombre }
-// `startAdding` abre directamente el formulario de lote nuevo.
+// lotes de un producto en sucursal (startAdding abre el form directo)
 export default function LotesModal({
   item,
   branchId,

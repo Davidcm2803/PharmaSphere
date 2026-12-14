@@ -42,6 +42,6 @@ def _init_app() -> None:
 def verify_firebase_token(id_token: str) -> dict:
     _init_app()
     try:
-        return fb_auth.verify_id_token(id_token)
+        return fb_auth.verify_id_token(id_token, check_revoked=True)
     except (ValueError, FirebaseError) as exc:
         raise InvalidFirebaseToken(str(exc)) from exc

@@ -76,7 +76,9 @@ def chat_confirm(
 
 # sube un txt/md/pdf, lo guarda en documento y lo indexa en qdrant
 @router.post("/documents", response_model=DocumentoOut, status_code=status.HTTP_201_CREATED)
+@limiter.limit("10/minute")
 def upload_document(
+    request: Request,
     archivo: UploadFile = File(...),
     titulo: Optional[str] = Form(None, max_length=200),
     tipo: Optional[str] = Form(None, max_length=50),

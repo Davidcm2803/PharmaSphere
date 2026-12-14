@@ -734,7 +734,7 @@ def dar_de_baja_vencidos(db: Session, id_usuario: int, id_sucursal: int | None =
         raise
 
 
-# ---------------------------------------------------------------- gestión de lotes
+# lotes
 def lotes_de_producto(db: Session, id_producto: int, id_sucursal: int) -> list[Lote]:
     """Lotes con stock de un producto en una sucursal, el que vence primero arriba."""
     q = (

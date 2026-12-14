@@ -62,8 +62,18 @@ class ChatSource(BaseModel):
 
 
 # accion que el usuario debe aprobar antes de que se escriba nada
+TipoAccion = Literal[
+    "ingreso_stock",
+    "ajuste_stock",
+    "transferencia_stock",
+    "crear_producto",
+    "editar_producto",
+    "eliminar_producto",
+]
+
+
 class AccionPendiente(BaseModel):
-    tipo: Literal["ingreso_stock"]
+    tipo: TipoAccion
     resumen: str
     token: str
 
@@ -80,10 +90,11 @@ class ConfirmRequest(BaseModel):
 
 class ConfirmResponse(BaseModel):
     mensaje: str
-    producto: str
-    sucursal: str
-    cantidad: int
-    stock_nuevo: int
+    tipo: Optional[str] = None
+    producto: Optional[str] = None
+    sucursal: Optional[str] = None
+    cantidad: Optional[int] = None
+    stock_nuevo: Optional[int] = None
 
 class DocumentoPublicoIn(BaseModel):
     publico: bool

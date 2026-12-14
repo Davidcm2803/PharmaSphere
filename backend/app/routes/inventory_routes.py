@@ -143,8 +143,7 @@ def baja_vencidos(
     return {"lotes_dados_de_baja": n}
 
 
-# --- Gestión de lotes -------------------------------------------------------
-# Lotes con stock de un producto en una sucursal
+# lotes por producto y sucursal
 @router.get("/lots", response_model=List[LoteVencimientoOut])
 def lotes_producto(
     id_producto: int = Query(..., ge=1),
