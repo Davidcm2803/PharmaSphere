@@ -1,12 +1,14 @@
 <div align="center">
 
+
 <p align="center">
   <img
-    src="https://capsule-render.vercel.app/api?type=waving&color=0:0f766e,50:0d9488,100:0284c7&height=210&section=header&text=PharmaSphere&fontSize=62&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Full-Stack%20Pharmacy%20ERP%2C%20E-Commerce%20%26%20Dual%20RAG%20Copilot&descAlignY=62&descSize=17"
+    src="https://capsule-render.vercel.app/api?type=waving&color=0:0f766e,50:0d9488,100:0284c7&height=210&section=header&text=PharmaSphere&fontSize=62&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=Full-Stack%20Pharmacy%20ERP%20%7C%20E-Commerce%20%7C%20Dual%20RAG%20Copilot&descAlignY=62&descSize=17"
     width="100%"
     alt="PharmaSphere Banner"
   />
 </p>
+
 
 <br />
 
