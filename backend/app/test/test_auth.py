@@ -54,6 +54,8 @@ def registrar_y_loguear(client, datos=CLIENTE):
         "/api/auth/login",
         json={"correo": datos["correo"], "password": datos["password"]},
     )
+    # Limpia la cookie HttpOnly para que los tests que prueban "sin token" no hereden sesión
+    client.cookies.clear()
     return resp
 
 #Los admin no se registran por la API: se crean directo en la BD
@@ -75,6 +77,7 @@ def token_admin(client):
         "/api/auth/login",
         json={"correo": "admin@mail.com", "password": "admin12345"},
     )
+    client.cookies.clear()
     return resp.json()["access_token"]
 
 
@@ -372,7 +375,11 @@ def test_firebase_verificado_si_vincula_cliente_de_mostrador(client, monkeypatch
 
 
 def test_logout_revoca_jwt_y_limpia_cookie(client):
-    login_resp = registrar_y_loguear(client)
+    client.post("/api/auth/register", json=CLIENTE)
+    login_resp = client.post(
+        "/api/auth/login",
+        json={"correo": CLIENTE["correo"], "password": CLIENTE["password"]},
+    )
     token = login_resp.json()["access_token"]
 
     # La cookie HttpOnly permite autenticar /me sin header Authorization

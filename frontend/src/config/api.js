@@ -68,7 +68,7 @@ export const ENDPOINTS = {
   REPORTS_EXPORT: "/reports/export", // GET CSV ?tipo=ventas|productos|sucursales|inventario
 };
 
-// La sesión se gestiona mediante cookie HttpOnly emitida por el backend (sin localStorage)
+// sesion por cookie HttpOnly (sin localStorage)
 export const clearLegacyToken = () => {
   try {
     localStorage.removeItem("pharmasphere_token");
@@ -155,8 +155,7 @@ export async function apiDownload(path, filename) {
   URL.revokeObjectURL(url);
 }
 
-// Abre o descarga un archivo protegido usando la sesión en cookie HttpOnly.
-// Los PDF se descargan para evitar ejecución en el visor embebido; las imágenes se abren con noopener,noreferrer.
+// abre imagen con noopener o descarga PDF para evitar visor embebido
 export async function apiOpenFile(path) {
   const response = await request(path, {}, "No pudimos abrir el archivo.");
   const blob = await response.blob().catch((cause) => {

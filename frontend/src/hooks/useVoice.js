@@ -29,11 +29,7 @@ const pickVoice = () => {
   );
 };
 
-// Voz del navegador (gratis):
-// SpeechRecognition y respuestas con speechSynthesis
-// un toque en el microfono empieza tiene pausas para que no corte, igual se debe testear
-// se envía tras SILENCE_MS de silencio o al pulsarlo de nuevo
-// onResult recibe el texto final
+// STT + TTS del navegador; envia tras SILENCE_MS de silencio o al detener
 export default function useVoice({ onResult }) {
   const [listening, setListening] = useState(false);
   const [interim, setInterim] = useState("");

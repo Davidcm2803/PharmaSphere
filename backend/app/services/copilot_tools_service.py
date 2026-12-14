@@ -28,11 +28,7 @@ _MARGEN_FUENTES = 0.05
 # (datos para el LLM, fuentes para el usuario)
 Resultado = Tuple[Any, List[dict]]
 
-# Contrato con modulos que aun estan vacios. Se buscan por nombre (getattr),
-# así que al crearlos las herramientas funcionan sin tocar este archivo:
-#   sales_service.sales_summary(db, *, desde, hasta) -> dict
-#   report_service.top_products(db, *, desde, hasta, limite) -> list[dict]
-# Deben devolver datos serializables a JSON nada mas
+# hooks opcionales via getattr (sales_summary, top_products)
 _NO_DISPONIBLE = {
     "disponible": False,
     "nota": "Esta consulta todavía no está implementada en el sistema",

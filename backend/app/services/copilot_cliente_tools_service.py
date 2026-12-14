@@ -20,8 +20,7 @@ logger = logging.getLogger(__name__)
 
 Resultado = Tuple[Any, List[dict]]
 _MARGEN_FUENTES = 0.05
-# multilingual-e5-small suele puntuar ruido no relacionado alrededor de 0.78-0.80
-# y coincidencias reales por encima de 0.83; 0.82 corta alucinaciones por ruido
+# umbral empirico para e5-small (ruido ~0.80, matches reales >= 0.83)
 _SCORE_MINIMO_PUBLICO = 0.82
 
 

@@ -40,6 +40,7 @@ def empleado(client, admin):
     resp = client.post(
         "/api/auth/login", json={"correo": "empleado@mail.com", "password": "empleado123"}
     )
+    client.cookies.clear()
     return resp.json()["access_token"]
 
 

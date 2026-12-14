@@ -74,8 +74,7 @@ def set_json(key: str, value: Any, ttl: int) -> None:
         _fail(exc)
 
 
-# Reclama una clave de forma atómica (SET NX EX). Devuelve True si se reclamó,
-# False si ya existía, o None si Redis no está disponible.
+# SET NX EX: True si reclamo, False si ya existia, None sin Redis
 def claim_once(key: str, ttl: int) -> Optional[bool]:
     client = _get_client()
     if client is None:

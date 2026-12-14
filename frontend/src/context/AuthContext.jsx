@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Al cargar la página, limpia cualquier token legado en localStorage y valida la cookie HttpOnly
+  // limpia token legado y valida sesion por cookie HttpOnly
   useEffect(() => {
     clearLegacyToken();
     apiFetch(ENDPOINTS.AUTH_ME)

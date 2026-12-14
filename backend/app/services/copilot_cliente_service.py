@@ -80,7 +80,7 @@ def _respuesta_bloqueada() -> dict:
 
 
 def responder(db: Session, *, pregunta: str, historial: list, usuario: Usuario) -> dict:
-    # --- triage duro, antes de tocar al LLM ---
+    # triage duro sin LLM
     nivel, motivo = triage_service.clasificar(pregunta, historial)
     if nivel == "emergencia":
         return {
@@ -100,7 +100,7 @@ def responder(db: Session, *, pregunta: str, historial: list, usuario: Usuario) 
             "escalamiento": {"referencia": caso.id_caso, "nivel": "grave"},
         }
 
-    # --- conversación normal con el LLM, tools limitadas a cliente ---
+    # flujo LLM con tools de cliente
     ctx = tools.Contexto(db=db, usuario=usuario)
     mensajes = [{"role": "system", "content": _prompt_sistema()}]
     mensajes += [
@@ -121,7 +121,7 @@ def responder(db: Session, *, pregunta: str, historial: list, usuario: Usuario) 
                 texto = (mensaje.get("content") or "").strip()
                 if not texto:
                     raise CopilotClienteError("El asistente no devolvió una respuesta, intenta de nuevo")
-                # --- guardrail de salida ---
+                # guardrail de salida
                 if productos_con_receta and _PATRON_COMPRA.search(texto):
                     return _respuesta_bloqueada()
                 return {

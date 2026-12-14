@@ -13,9 +13,7 @@ def _clave(request: Request) -> str:
     return get_remote_address(request)
 
 
-# Si Redis no responde, cuenta en memoria para no tumbar la API.
-# Usa una instancia Redis dedicada (rate_limit_redis_url) si está configurada,
-# para evitar que la evicción de caché afecte los contadores de rate limiting.
+# usa redis dedicado si hay rate_limit_redis_url; si falla, cuenta en memoria
 limiter = Limiter(
     key_func=_clave,
     storage_uri=settings.rate_limit_redis_url or settings.redis_url,
