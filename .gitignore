@@ -13,6 +13,7 @@ respaldo.sql
 *.dump
 *.sql.gz
 *.bak
+deploy_bundle/
 
 # Python
 __pycache__/

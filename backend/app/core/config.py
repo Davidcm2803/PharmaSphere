@@ -20,8 +20,11 @@ class Settings(BaseSettings):
     cookie_name: str = "ps_access_token"
     cookie_samesite: str = "lax"
 
-    # modelo de embeddings (se cambia por el ganador de la comparacion)
+    # modelo de embeddings (local por defecto; en cloud ligero usar EMBEDDING_API_URL)
     embedding_model: str = "intfloat/multilingual-e5-small"
+    embedding_api_url: str = ""
+    embedding_api_key: str = ""
+    embedding_dimension: int = 384
 
     # RAG si se cambias el modelo cambia la dimension, hay que recrear la coleccion
     rag_coleccion: str = "pharmasphere_docs"

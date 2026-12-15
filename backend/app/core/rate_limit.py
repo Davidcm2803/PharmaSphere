@@ -17,7 +17,7 @@ def _clave(request: Request) -> str:
 limiter = Limiter(
     key_func=_clave,
     storage_uri=settings.rate_limit_redis_url or settings.redis_url,
-    storage_options={"socket_connect_timeout": 1, "socket_timeout": 1},
+    storage_options={"socket_connect_timeout": 2, "socket_timeout": 2},
     key_prefix=f"{settings.cache_prefix}rl",
     in_memory_fallback_enabled=True,
     enabled=settings.rate_limit_enabled,

@@ -8,6 +8,7 @@ from qdrant_client.models import (
     Filter,
     FilterSelector,
     MatchValue,
+    PayloadSchemaType,
     PointStruct,
     VectorParams,
 )
@@ -37,7 +38,14 @@ def collection_exists(name: str) -> bool:
     return get_client().collection_exists(name)
 
 
-# crea la coleccion si no existe y con recreate la borra y la crea de nuevo
+_PAYLOAD_INDEXES = (
+    ("id_documento", PayloadSchemaType.INTEGER),
+    ("origen", PayloadSchemaType.KEYWORD),
+    ("publico", PayloadSchemaType.BOOL),
+)
+
+
+# crea la coleccion si no existe y asegura indices de payload (requeridos por Qdrant Cloud)
 def ensure_collection(name: str, dim: int, recreate: bool = False) -> None:
     client = get_client()
     exists = client.collection_exists(name)
@@ -49,6 +57,12 @@ def ensure_collection(name: str, dim: int, recreate: bool = False) -> None:
             collection_name=name,
             vectors_config=VectorParams(size=dim, distance=Distance.COSINE),
         )
+        for field_name, schema_type in _PAYLOAD_INDEXES:
+            client.create_payload_index(
+                collection_name=name,
+                field_name=field_name,
+                field_schema=schema_type,
+            )
 
 
 # cada punto es un dict con id vector y payload

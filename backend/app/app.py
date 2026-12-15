@@ -34,7 +34,8 @@ from app.routes import (
     sales_routes,
     suppliers_routes,
 )
-from app.services.embedding_service import cargar_carpeta, indexar_productos
+from app.rag import vector_store
+from app.services.embedding_service import cargar_carpeta, indexar_productos, reindexar_todo
 
 logger = logging.getLogger(__name__)
 
@@ -197,11 +198,19 @@ def _cargar_rag_inicial() -> None:
     for intento in range(1, 6):
         db = SessionLocal()
         try:
-            documentos = cargar_carpeta(db, carpeta_demo)
-            # Solo reindexa productos si hubo docs nuevos o la coleccion no tenia productos
-            productos_idx = 0
-            if documentos:
+            if not vector_store.collection_exists(settings.rag_coleccion):
+                docs_reidx, frags_reidx = reindexar_todo(db)
                 productos_idx = indexar_productos(db)
+                logger.info(
+                    "Colección RAG inicializada en Qdrant. Documentos: %s (%s fragmentos) · Productos: %s",
+                    docs_reidx,
+                    frags_reidx,
+                    productos_idx,
+                )
+                return
+
+            documentos = cargar_carpeta(db, carpeta_demo)
+            productos_idx = indexar_productos(db) if documentos else 0
             logger.info(
                 "Carga RAG finalizada. Documentos nuevos: %s · Productos indexados: %s",
                 len(documentos),

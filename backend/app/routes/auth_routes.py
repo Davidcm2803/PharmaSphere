@@ -29,12 +29,13 @@ router = APIRouter()
 
 def _set_auth_cookie(response: Response, token: str) -> None:
     is_prod = settings.environment.lower() == "production"
+    samesite = settings.cookie_samesite.lower()
     response.set_cookie(
         key=settings.cookie_name,
         value=token,
         httponly=True,
-        secure=is_prod,
-        samesite=settings.cookie_samesite,
+        secure=is_prod or samesite == "none",
+        samesite=samesite,
         max_age=settings.access_token_expire_minutes * 60,
         path="/",
     )

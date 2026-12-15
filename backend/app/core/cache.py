@@ -31,8 +31,8 @@ def _get_client() -> Optional[redis.Redis]:
     if _client is None:
         _client = redis.Redis.from_url(
             settings.redis_url,
-            socket_connect_timeout=0.3,
-            socket_timeout=0.3,
+            socket_connect_timeout=2.0,
+            socket_timeout=2.0,
             decode_responses=True,
         )
     return _client

@@ -1,0 +1,68 @@
+# Override de produccion para Oracle Cloud Free (VM ARM64 Ampere o x86_64):
+#   docker compose -f docker-compose.yaml -f docker-compose.prod.yaml up -d --build
+#
+# - Mantiene intacta la arquitectura base (db, qdrant, redis, redis_ratelimit, backend).
+# - Cierra los puertos de infraestructura al host (solo red interna Docker).
+# - Agrega Caddy + React compilado en puertos 80/443 con HTTPS automatico.
+services:
+  db:
+    ports: !reset []
+
+  qdrant:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  backend:
+    ports: !reset []
+    # Respeta X-Forwarded-For de Caddy para rate limiting y logs por IP real
+    command:
+      [
+        "uvicorn",
+        "app.app:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--workers",
+        "2",
+        "--proxy-headers",
+        "--forwarded-allow-ips=*",
+      ]
+    volumes: !override
+      - pharmasphere_static_productos:/app/static/productos
+      - pharmasphere_recetas_privadas:/app/storage/recetas
+      - pharmasphere_hf_cache:/home/appuser/.cache/huggingface
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: /api
+        VITE_FIREBASE_API_KEY: ${VITE_FIREBASE_API_KEY:-}
+        VITE_FIREBASE_AUTH_DOMAIN: ${VITE_FIREBASE_AUTH_DOMAIN:-}
+        VITE_FIREBASE_PROJECT_ID: ${VITE_FIREBASE_PROJECT_ID:-}
+        VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET:-}
+        VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID:-}
+        VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID:-}
+    container_name: pharmasphere_web
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - pharmasphere_caddy_data:/data
+      - pharmasphere_caddy_config:/config
+    depends_on:
+      - backend
+
+volumes:
+  pharmasphere_static_productos:
+  pharmasphere_recetas_privadas:
+  pharmasphere_caddy_data:
+  pharmasphere_caddy_config:
