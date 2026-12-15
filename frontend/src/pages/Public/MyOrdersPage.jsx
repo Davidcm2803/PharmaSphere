@@ -28,8 +28,8 @@ export default function MyOrdersPage() {
         Consulta el historial y detalle de tus compras.
       </PageHeader>
 
-      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        <div className="mb-6 flex items-center justify-between gap-4">
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6 sm:py-10">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
           <h1 className="text-xl font-bold text-brand-foreground">
             Historial de compras
           </h1>
@@ -90,56 +90,56 @@ export default function MyOrdersPage() {
             {orders.map((order) => (
               <article
                 key={order.id_venta}
-                className="overflow-hidden rounded-3xl border border-brand-border bg-brand-card"
+                className="overflow-hidden rounded-2xl border border-brand-border bg-brand-card sm:rounded-3xl"
               >
-                <div className="flex flex-wrap items-start justify-between gap-4 p-6">
-                  <div>
+                <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4 sm:p-6">
+                  <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <Package className="h-5 w-5 text-brand-primary" />
+                      <Package className="h-5 w-5 shrink-0 text-brand-primary" />
                       <h2 className="font-bold text-brand-foreground">
                         Pedido #{order.id_venta}
                       </h2>
                     </div>
-                    <p className="mt-2 text-sm text-brand-muted-foreground">
+                    <p className="mt-1.5 text-sm text-brand-muted-foreground">
                       {formatDate(order.fecha)}
                     </p>
-                    <p className="mt-1 text-sm text-brand-muted-foreground">
+                    <p className="mt-1 wrap-break-word text-sm text-brand-muted-foreground">
                       Retiro: {order.sucursal_nombre}
                     </p>
                   </div>
 
-                  <div className="text-right">
-                    <p className="text-xl font-bold text-brand-primary">
+                  <div className="flex items-center justify-between border-t border-brand-border pt-3 sm:block sm:border-0 sm:pt-0 sm:text-right">
+                    <p className="text-lg font-bold tabular-nums text-brand-primary sm:text-xl">
                       {formatPrice(order.total)}
                     </p>
-                    <span className="mt-2 inline-block rounded-full bg-brand-muted px-3 py-1 text-xs font-semibold text-brand-foreground">
+                    <span className="inline-block rounded-full bg-brand-muted px-3 py-1 text-xs font-semibold text-brand-foreground sm:mt-2">
                       {statusLabels[order.estado] ?? order.estado}
                     </span>
                   </div>
                 </div>
 
                 <details className="border-t border-brand-border">
-                  <summary className="cursor-pointer px-6 py-4 font-semibold text-brand-primary">
+                  <summary className="cursor-pointer px-4 py-3.5 text-sm font-semibold text-brand-primary sm:px-6 sm:py-4 sm:text-base">
                     Ver detalle del pedido
                   </summary>
 
-                  <div className="border-t border-brand-border px-6 pb-6">
+                  <div className="border-t border-brand-border px-4 pb-4 sm:px-6 sm:pb-6">
                     <ul className="divide-y divide-brand-border">
                       {order.items.map((item) => (
                         <li
                           key={item.id_producto}
-                          className="flex justify-between gap-4 py-4 text-sm"
+                          className="flex items-start justify-between gap-3 py-3 text-sm sm:gap-4 sm:py-4"
                         >
-                          <div>
-                            <p className="font-semibold text-brand-foreground">
+                          <div className="min-w-0">
+                            <p className="wrap-break-word font-semibold text-brand-foreground">
                               {item.nombre}
                             </p>
-                            <p className="text-brand-muted-foreground">
+                            <p className="tabular-nums text-brand-muted-foreground">
                               {item.cantidad} ×{" "}
                               {formatPrice(item.precio_unitario)}
                             </p>
                           </div>
-                          <span className="font-semibold text-brand-foreground">
+                          <span className="shrink-0 font-semibold tabular-nums text-brand-foreground">
                             {formatPrice(item.subtotal)}
                           </span>
                         </li>

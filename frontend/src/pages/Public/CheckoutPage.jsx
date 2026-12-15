@@ -19,7 +19,7 @@ import { getProductById } from "../../services/productService";
 
 export default function CheckoutPage() {
   const { user } = useAuth();
-  const { items, count, total, setQuantity, syncStock, clear } = useCart();
+  const { items, count, total, setQuantity, removeItem, syncStock, clear } = useCart();
   const navigate = useNavigate();
   const {
     data: branches,
@@ -108,9 +108,9 @@ export default function CheckoutPage() {
         Elige dónde retirar y confirma tu pedido.
       </PageHeader>
 
-      <div className="mx-auto min-h-[60vh] max-w-[1536px] px-4 py-8 sm:px-6 lg:px-8 lg:py-10">
-        <div className="grid gap-8 lg:grid-cols-[1fr_380px] lg:items-start">
-          <div className="space-y-6">
+      <div className="mx-auto min-h-[60vh] max-w-[1536px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start lg:gap-8">
+          <div className="min-w-0 space-y-4 sm:space-y-6">
             {error && (
               <Alert type="error">
                 <p className="font-semibold">No pudimos completar tu compra</p>
@@ -216,17 +216,19 @@ export default function CheckoutPage() {
               items={items}
               selectedBranchId={selectedBranch?.id_sucursal}
               selectedBranchName={selectedBranch?.nombre}
+              onQuantityChange={setQuantity}
+              onRemove={removeItem}
             />
           </div>
 
-          <CartSummary count={count} total={total}>
+          <CartSummary count={count} total={total} compactOnMobile>
             <p className="text-sm text-brand-muted-foreground">
               Pagas al retirar en la sucursal.
             </p>
             <Button
               type="submit"
               form={CHECKOUT_FORM_ID}
-              className="w-full"
+              className="min-h-11 w-full"
               loading={submitting}
               disabled={
                 !ready ||
@@ -239,7 +241,7 @@ export default function CheckoutPage() {
             </Button>
             <Link
               to="/cart"
-              className="block text-center text-sm font-semibold text-brand-primary hover:underline"
+              className="block py-1 text-center text-sm font-semibold text-brand-primary hover:underline"
             >
               Volver al carrito
             </Link>

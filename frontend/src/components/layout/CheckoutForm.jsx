@@ -13,7 +13,7 @@ const PHONE_RULE = {
   },
 };
 
-const section = "rounded-3xl border border-brand-border bg-brand-card p-6";
+const section = "min-w-0 rounded-2xl border border-brand-border bg-brand-card p-4 sm:rounded-3xl sm:p-6";
 
 // Formulario del checkout: sucursal de retiro y datos del cliente. No hace fetch; avisa por onSubmit
 export default function CheckoutForm({ user, branches, onSubmit, onBranchChange }) {
@@ -33,7 +33,7 @@ export default function CheckoutForm({ user, branches, onSubmit, onBranchChange 
       id={CHECKOUT_FORM_ID}
       onSubmit={handleSubmit(onSubmit)}
       noValidate
-      className="space-y-6"
+      className="space-y-4 sm:space-y-6"
     >
       <section className={section}>
         <h2 className="text-lg font-bold text-brand-foreground">
@@ -61,13 +61,13 @@ export default function CheckoutForm({ user, branches, onSubmit, onBranchChange 
       <section className={section}>
         <h2 className="text-lg font-bold text-brand-foreground">Tus datos</h2>
         <dl className="mb-4 mt-3 grid gap-3 text-sm sm:grid-cols-2">
-          <div>
+          <div className="min-w-0">
             <dt className="text-brand-muted-foreground">Nombre</dt>
-            <dd className="font-semibold text-brand-foreground">
+            <dd className="wrap-break-word font-semibold text-brand-foreground">
               {user.nombre}
             </dd>
           </div>
-          <div>
+          <div className="min-w-0">
             <dt className="text-brand-muted-foreground">Correo</dt>
             <dd className="break-all font-semibold text-brand-foreground">
               {user.correo}

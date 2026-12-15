@@ -30,8 +30,8 @@ export default function OrderConfirmationPage() {
         Tu pedido se ha registrado correctamente.
       </PageHeader>
 
-      <main className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:py-16">
-        <section className="rounded-3xl border border-brand-border bg-brand-card p-6 text-center shadow-sm sm:p-10">
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12 lg:py-16">
+        <section className="rounded-2xl border border-brand-border bg-brand-card p-5 text-center shadow-sm sm:rounded-3xl sm:p-10">
           <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-green-100">
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -63,25 +63,25 @@ export default function OrderConfirmationPage() {
             sucursal seleccionada.
           </p>
 
-          <div className="mt-8 rounded-2xl border border-brand-border bg-brand-muted p-6 text-left">
-            <h2 className="mb-4 text-lg font-bold text-brand-foreground">
+          <div className="mt-6 rounded-2xl border border-brand-border bg-brand-muted p-4 text-left sm:mt-8 sm:p-6">
+            <h2 className="mb-4 text-base font-bold text-brand-foreground sm:text-lg">
               Resumen de tu pedido
             </h2>
 
-            <dl className="space-y-4 text-sm">
+            <dl className="space-y-3 text-sm sm:space-y-4">
               {numeroPedido != null && (
-                <div className="flex justify-between gap-4">
+                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                   <dt className="text-brand-muted-foreground">
                     Número de pedido
                   </dt>
-                  <dd className="font-semibold text-brand-foreground">
+                  <dd className="font-semibold tabular-nums text-brand-foreground">
                     #{numeroPedido}
                   </dd>
                 </div>
               )}
 
               {sucursal && (
-                <div className="flex justify-between gap-4">
+                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1">
                   <dt className="text-brand-muted-foreground">
                     Sucursal de retiro
                   </dt>
@@ -92,17 +92,17 @@ export default function OrderConfirmationPage() {
               )}
 
               {total != null && (
-                <div className="flex justify-between gap-4 border-t border-brand-border pt-4">
+                <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-brand-border pt-4">
                   <dt className="font-semibold text-brand-foreground">
                     Total de la compra
                   </dt>
-                  <dd className="font-bold text-brand-primary">
+                  <dd className="font-bold tabular-nums text-brand-primary">
                     {formatPrice(Number(total))}
                   </dd>
                 </div>
               )}
 
-              <div className="flex justify-between gap-4 border-t border-brand-border pt-4">
+              <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-brand-border pt-4">
                 <dt className="text-brand-muted-foreground">Método de pago</dt>
                 <dd className="font-semibold text-brand-foreground">
                   Pago en sucursal
@@ -111,17 +111,17 @@ export default function OrderConfirmationPage() {
             </dl>
           </div>
 
-          <div className="mt-8 flex flex-col justify-center gap-4 sm:flex-row">
+          <div className="mt-6 flex flex-col justify-center gap-3 sm:mt-8 sm:flex-row sm:gap-4">
             <Link
               to="/shop"
-              className="inline-flex items-center justify-center rounded-xl bg-brand-primary px-6 py-3 font-semibold text-white transition hover:opacity-90"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-primary px-6 py-3 font-semibold text-white transition hover:opacity-90"
             >
               Seguir comprando
             </Link>
 
             <Link
               to="/"
-              className="inline-flex items-center justify-center rounded-xl border border-brand-border px-6 py-3 font-semibold text-brand-foreground transition hover:bg-brand-muted"
+              className="inline-flex min-h-11 items-center justify-center rounded-xl border border-brand-border px-6 py-3 font-semibold text-brand-foreground transition hover:bg-brand-muted"
             >
               Volver al inicio
             </Link>

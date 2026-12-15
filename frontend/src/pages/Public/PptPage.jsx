@@ -143,13 +143,10 @@ function Kicker({ children, align = "center" }) {
 
 function Frame({ children, className }) {
   return (
-    <div
-      className={cn(
-        "absolute inset-0 flex flex-col items-center justify-center px-6 pb-24 pt-20 sm:px-12 lg:px-20",
-        className,
-      )}
-    >
-      {children}
+    <div className="absolute inset-0 overflow-y-auto px-4 pb-24 pt-20 sm:px-10 lg:px-20">
+      <div className={cn("mx-auto flex min-h-full w-full flex-col items-center justify-center", className)}>
+        {children}
+      </div>
     </div>
   );
 }
@@ -328,9 +325,9 @@ function TeamItem({ m, index }) {
       z={m.z}
       from={180 + index * 90}
       delay={0.22 + index * 0.08}
-      className="group cursor-default text-left"
+      className="group cursor-default text-center sm:text-left"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center justify-center gap-3 sm:justify-start">
         <span className="font-mono text-xs font-bold tracking-[0.2em] text-emerald-300/90">
           {pad(index + 1)}
         </span>
@@ -338,13 +335,13 @@ function TeamItem({ m, index }) {
       </div>
       <p
         className={cn(
-          "mt-3 text-3xl font-black leading-none tracking-tight text-white transition-transform duration-300 group-hover:translate-x-1 sm:text-4xl",
+          "mt-2 text-2xl font-black leading-none tracking-tight text-white transition-transform duration-300 group-hover:translate-x-1 sm:mt-3 sm:text-4xl",
           TEXT_SHADOW,
         )}
       >
         {m.first}
       </p>
-      <p className="mt-1.5 text-sm font-medium tracking-wide text-white/75 sm:text-base">
+      <p className="mt-1 text-xs font-medium tracking-wide text-white/75 sm:mt-1.5 sm:text-base">
         {m.last}
       </p>
     </Depth>
@@ -358,18 +355,18 @@ function SlideTeam() {
         <Kicker>Quiénes somos</Kicker>
       </Depth>
       <Depth z={28} from={190}>
-        <h2 className={cn("font-black leading-[1.02] tracking-tight [font-size:min(6.8vw,68px)]", TEXT_SHADOW)}>
+        <h2 className={cn("font-black leading-[1.02] tracking-tight [font-size:clamp(2rem,6.8vw,68px)]", TEXT_SHADOW)}>
           <Reveal text="Grupo *#2*." delay={0.1} />
         </h2>
       </Depth>
 
-      <div className="mt-14 w-full max-w-5xl space-y-10 sm:mt-16 sm:space-y-12">
-        <div className="grid grid-cols-1 justify-items-center gap-y-8 sm:grid-cols-3 sm:gap-x-10">
+      <div className="mt-8 w-full max-w-5xl space-y-6 sm:mt-16 sm:space-y-12">
+        <div className="grid grid-cols-1 justify-items-center gap-y-5 sm:grid-cols-3 sm:gap-x-10 sm:gap-y-8">
           {TEAM.slice(0, 3).map((m, i) => (
             <TeamItem key={m.first} m={m} index={i} />
           ))}
         </div>
-        <div className="mx-auto grid max-w-2xl grid-cols-1 justify-items-center gap-y-8 sm:grid-cols-2 sm:gap-x-12">
+        <div className="mx-auto grid max-w-2xl grid-cols-1 justify-items-center gap-y-5 sm:grid-cols-2 sm:gap-x-12 sm:gap-y-8">
           {TEAM.slice(3).map((m, i) => (
             <TeamItem key={m.first} m={m} index={i + 3} />
           ))}
@@ -388,34 +385,34 @@ const PILLARS = [
 function SlidePropuesta() {
   return (
     <Frame>
-      <div className="grid w-full max-w-5xl items-center gap-10 lg:grid-cols-[0.95fr_1.05fr]">
+      <div className="grid w-full max-w-5xl items-center gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:gap-10">
         <div className="text-left">
           <Depth z={18} from={140}>
             <Kicker align="left">La propuesta</Kicker>
           </Depth>
           <Depth z={32} from={200}>
-            <h2 className={cn("font-black leading-[1.03] tracking-tight [font-size:min(7vw,72px)]", TEXT_SHADOW)}>
+            <h2 className={cn("font-black leading-[1.03] tracking-tight [font-size:clamp(2rem,7vw,72px)]", TEXT_SHADOW)}>
               <Reveal text="Un solo sistema. Datos *precisos*." delay={0.12} />
             </h2>
           </Depth>
         </div>
 
         <Depth z={22} from={260} delay={0.2}>
-          <div className="divide-y divide-white/15 rounded-3xl bg-black/45 px-7 py-2 ring-1 ring-white/15 backdrop-blur-xl">
+          <div className="divide-y divide-white/15 rounded-2xl bg-black/45 px-4 py-1 ring-1 ring-white/15 backdrop-blur-xl sm:rounded-3xl sm:px-7 sm:py-2">
             {PILLARS.map((p, i) => (
               <motion.div
                 key={p.t}
                 initial={{ opacity: 0, y: 18 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, ease: EASE, delay: 0.25 + i * 0.1 }}
-                className="flex items-start gap-5 py-6 text-left"
+                className="flex items-start gap-4 py-4 text-left sm:gap-5 sm:py-6"
               >
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-300/35">
-                  <p.icon className="h-6 w-6" />
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-400/20 text-emerald-200 ring-1 ring-emerald-300/35 sm:h-12 sm:w-12 sm:rounded-2xl">
+                  <p.icon className="h-5 w-5 sm:h-6 sm:w-6" />
                 </span>
-                <div>
-                  <p className="text-xl font-extrabold text-white">{p.t}</p>
-                  <p className="mt-1 text-sm leading-relaxed text-white/80 sm:text-base">{p.d}</p>
+                <div className="min-w-0">
+                  <p className="text-base font-extrabold text-white sm:text-xl">{p.t}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/80 sm:text-base">{p.d}</p>
                 </div>
               </motion.div>
             ))}
@@ -433,7 +430,7 @@ function SlideObjetivo() {
         <Kicker>Objetivo general</Kicker>
       </Depth>
       <Depth z={28} from={220}>
-        <p className={cn("max-w-5xl font-black leading-[1.12] tracking-tight [font-size:min(5.2vw,62px)]", TEXT_SHADOW)}>
+        <p className={cn("max-w-5xl font-black leading-[1.16] tracking-tight [font-size:clamp(1.5rem,5.2vw,62px)]", TEXT_SHADOW)}>
           <Reveal
             text="Traducir el modelo lógico a un *modelo* *físico* optimizado en PostgreSQL, garantizando *integridad*, *eficiencia* y *consistencia*."
             delay={0.12}
@@ -614,8 +611,8 @@ function Controls({ i, full, onGo, onStep, onFull }) {
         </div>
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 z-50 flex items-center justify-between gap-4 p-5 sm:p-7">
-        <p className="w-48 text-sm tabular-nums text-white/80">
+      <div className="absolute inset-x-0 bottom-0 z-50 flex items-center justify-between gap-3 p-4 sm:gap-4 sm:p-7">
+        <p className="shrink-0 text-xs tabular-nums text-white/80 sm:w-48 sm:text-sm">
           <span className="font-bold text-white">{pad(i + 1)}</span> / {pad(N)}
           <span className="ml-3 hidden sm:inline">{SLIDES[i].label}</span>
         </p>
@@ -638,7 +635,7 @@ function Controls({ i, full, onGo, onStep, onFull }) {
             </button>
           ))}
         </div>
-        <div className="flex w-48 justify-end gap-2">
+        <div className="flex shrink-0 justify-end gap-2 sm:w-48">
           <button type="button" onClick={() => onStep(-1)} disabled={i === 0} aria-label="Anterior" className={iconBtn}>
             <ChevronLeft className="h-5 w-5" />
           </button>
