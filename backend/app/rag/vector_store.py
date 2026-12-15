@@ -89,6 +89,22 @@ def search(
     return [{"id": r.id, "score": r.score, "payload": r.payload} for r in res.points]
 
 
+# devuelve payloads de la coleccion respetando el filtro (usado por fallback lexico)
+def scroll_all(
+    name: str,
+    filtro: "Filter | None" = None,
+    limit: int = 256,
+) -> list[dict]:
+    points, _ = get_client().scroll(
+        collection_name=name,
+        scroll_filter=filtro,
+        limit=limit,
+        with_payload=True,
+        with_vectors=False,
+    )
+    return [{"id": p.id, "payload": p.payload or {}} for p in points]
+
+
 # borra todos los puntos cuyo payload[clave] == valor
 def delete_by_payload(name: str, clave: str, valor) -> None:
     get_client().delete(
