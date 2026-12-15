@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, ShoppingCart } from "lucide-react";
 import PageHeader from "../../components/public/PageHeader";
@@ -10,12 +10,32 @@ import Button from "../../components/ui/Button";
 import Alert from "../../components/ui/Alert";
 import { useCart } from "../../context/CartContext";
 import { useAuth } from "../../context/AuthContext";
+import { getProductById } from "../../services/productService";
 
 export default function CartPage() {
-  const { items, count, total, setQuantity, removeItem, clear } = useCart();
+  const { items, count, total, setQuantity, removeItem, syncStock, clear } = useCart();
   const { user, loading } = useAuth();
   const navigate = useNavigate();
   const [showModal, setShowModal] = useState(false);
+
+  // Actualiza stock por sucursal al abrir el carrito para evitar datos viejos en localStorage
+  const itemIdsKey = items.map((i) => i.id_producto).sort((a, b) => a - b).join(",");
+  useEffect(() => {
+    if (!itemIdsKey) return;
+    let cancelled = false;
+    const ids = itemIdsKey.split(",").map(Number);
+    Promise.all(ids.map((id) => getProductById(id).catch(() => null))).then((results) => {
+      if (cancelled) return;
+      const byId = {};
+      results.forEach((p) => {
+        if (p?.id_producto) byId[p.id_producto] = p;
+      });
+      if (Object.keys(byId).length > 0) syncStock(byId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [itemIdsKey, syncStock]);
 
   // Admin y empleado usan el panel; solo los clientes compran
   const esStaff = Boolean(user) && user.rol !== "cliente";

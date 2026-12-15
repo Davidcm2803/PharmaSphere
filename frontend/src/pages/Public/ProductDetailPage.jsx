@@ -4,12 +4,14 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  MapPin,
   TriangleAlert,
 } from "lucide-react";
 import { useProduct } from "../../hooks/useProducts";
 import { ProductImage } from "../../components/layout/ProductCard";
 import { StatePanel } from "../../components/layout/ProductList";
 import { formatPrice } from "../../lib/format";
+import { maxStockPorSucursal } from "../../lib/cartItems";
 import AddToCartButton from "../../components/layout/AddToCartButton";
 import NotFoundPage from "./NotFoundPage";
 import { useAuth } from "../../context/AuthContext";
@@ -88,9 +90,38 @@ export default function ProductDetailPage() {
               className={`mt-4 inline-flex rounded-full px-3 py-1 text-sm font-semibold ${p.stock_total > 0 ? "bg-brand-success-soft text-brand-success" : "bg-brand-danger-soft text-brand-danger"}`}
             >
               {p.stock_total > 0
-                ? `Disponible · ${p.stock_total} unidades`
+                ? `Disponible · ${p.stock_total} unidades en total`
                 : "Agotado"}
             </span>
+
+            {p.stock_por_sucursal?.length > 0 && (
+              <div className="mt-4 rounded-2xl border border-brand-border bg-brand-card p-4">
+                <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-brand-muted-foreground">
+                  <MapPin className="size-3.5 text-brand-primary" aria-hidden="true" />
+                  Disponibilidad por sucursal
+                </p>
+                <ul className="mt-2.5 divide-y divide-brand-border">
+                  {p.stock_por_sucursal.map((s) => (
+                    <li
+                      key={s.id_sucursal}
+                      className="flex items-center justify-between gap-4 py-2 text-sm"
+                    >
+                      <span className="font-medium text-brand-foreground">
+                        {s.sucursal_nombre}
+                      </span>
+                      <span className="font-semibold tabular-nums text-brand-success">
+                        {s.cantidad} {s.cantidad === 1 ? "unidad" : "unidades"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                {p.stock_por_sucursal.length > 1 && (
+                  <p className="mt-2 text-xs text-brand-muted-foreground">
+                    Cada pedido se retira en una sola sucursal (máximo {maxStockPorSucursal(p)} u. por pedido).
+                  </p>
+                )}
+              </div>
+            )}
 
             {p.descripcion && (
               <p className="mt-6 max-w-xl leading-relaxed text-brand-muted-foreground">

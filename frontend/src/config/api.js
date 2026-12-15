@@ -30,6 +30,7 @@ export const ENDPOINTS = {
 
   // Sucursales -> /branches y /branches/{id}
   BRANCHES: "/branches", // GET, POST | PUT, DELETE en /branches/{id}
+  BRANCHES_PUBLIC: "/branches/public", // GET público: sucursales activas para filtrar tienda
   BRANCH_OPTIONS: "/branches/options", // GET (cliente logueado): solo sucursales activas para elegir retiro
 
   // Empleados (ligados a sucursal) -> /employees y /employees/{id}

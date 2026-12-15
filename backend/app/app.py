@@ -186,58 +186,54 @@ TAGS_METADATA = [
 ]
 
 
+def _cargar_rag_inicial() -> None:
+    carpeta_demo = Path(__file__).resolve().parent / "rag" / "demo_documents"
+    if not carpeta_demo.exists():
+        logger.warning("No se encontró la carpeta de documentos demo: %s", carpeta_demo)
+        return
+
+    import time
+
+    for intento in range(1, 6):
+        db = SessionLocal()
+        try:
+            documentos = cargar_carpeta(db, carpeta_demo)
+            # Solo reindexa productos si hubo docs nuevos o la coleccion no tenia productos
+            productos_idx = 0
+            if documentos:
+                productos_idx = indexar_productos(db)
+            logger.info(
+                "Carga RAG finalizada. Documentos nuevos: %s · Productos indexados: %s",
+                len(documentos),
+                productos_idx,
+            )
+            return
+        except Exception:
+            db.rollback()
+            if intento == 5:
+                logger.exception("No se pudieron cargar los documentos demo al RAG.")
+            else:
+                logger.warning(
+                    "Qdrant o el servicio de embeddings todavía no están disponibles. Reintento %s/5.",
+                    intento,
+                )
+                time.sleep(3)
+        finally:
+            db.close()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Crea las tablas que falten sin modificar las existentes.
     Base.metadata.create_all(bind=engine)
 
-    # Carga los documentos de demostración al iniciar el backend.
-    carpeta_demo = (
-        Path(__file__).resolve().parent
-        / "rag"
-        / "demo_documents"
-    )
-
-    if carpeta_demo.exists():
-        for intento in range(1, 6):
-            db = SessionLocal()
-
-            try:
-                documentos = cargar_carpeta(db, carpeta_demo)
-                productos_idx = indexar_productos(db)
-
-                logger.info(
-                    "Carga RAG finalizada. Documentos nuevos: %s · Productos indexados: %s",
-                    len(documentos),
-                    productos_idx,
-                )
-                break
-
-            except Exception:
-                db.rollback()
-
-                if intento == 5:
-                    logger.exception(
-                        "No se pudieron cargar los documentos demo al RAG."
-                    )
-                else:
-                    logger.warning(
-                        "Qdrant o el servicio de embeddings todavía no están "
-                        "disponibles. Reintento %s/5.",
-                        intento,
-                    )
-                    await asyncio.sleep(3)
-
-            finally:
-                db.close()
-
-    else:
-        logger.warning(
-            "No se encontró la carpeta de documentos demo: %s",
-            carpeta_demo,
-        )
+    # Carga RAG en segundo plano para no bloquear el arranque ni las peticiones HTTP
+    rag_task = asyncio.create_task(asyncio.to_thread(_cargar_rag_inicial))
 
     yield
+
+    if not rag_task.done():
+        rag_task.cancel()
 
 
 _IS_PRODUCTION = settings.environment.lower() == "production"

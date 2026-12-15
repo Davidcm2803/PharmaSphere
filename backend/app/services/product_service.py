@@ -2,10 +2,11 @@ import uuid
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import cache
+from app.models.branch_model import Sucursal
 from app.models.inventory_model import Inventario
 from app.models.product_model import Producto
 from app.models.supplier_model import Proveedor
@@ -30,11 +31,15 @@ class InvalidImageError(Exception):
 def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
-#Suma el stock de todas las sucursales por producto
+# Suma el stock de las sucursales activas por producto
 def _stock_subquery(id_sucursal: Optional[int] = None):
-    stmt = select(
-        Inventario.id_producto.label("id_producto"),
-        func.sum(Inventario.cantidad).label("stock"),
+    stmt = (
+        select(
+            Inventario.id_producto.label("id_producto"),
+            func.sum(Inventario.cantidad).label("stock"),
+        )
+        .join(Sucursal, Sucursal.id_sucursal == Inventario.id_sucursal)
+        .where(Sucursal.activo.is_(True))
     )
     if id_sucursal is not None:
         stmt = stmt.where(Inventario.id_sucursal == id_sucursal)
@@ -99,11 +104,44 @@ def get_product(db: Session, id_producto: int, *, only_active: bool = True) -> O
 
 def get_stock_total(db: Session, id_producto: int) -> int:
     total = db.scalar(
-        select(func.coalesce(func.sum(Inventario.cantidad), 0)).where(
-            Inventario.id_producto == id_producto
-        )
+        select(func.coalesce(func.sum(Inventario.cantidad), 0))
+        .join(Sucursal, Sucursal.id_sucursal == Inventario.id_sucursal)
+        .where(Inventario.id_producto == id_producto, Sucursal.activo.is_(True))
     )
     return int(total or 0)
+
+
+def get_stock_by_branch(
+    db: Session,
+    product_ids: List[int],
+    *,
+    id_sucursal: Optional[int] = None,
+) -> dict[int, List[dict]]:
+    if not product_ids:
+        return {}
+    stmt = (
+        select(
+            Inventario.id_producto,
+            Sucursal.id_sucursal,
+            Sucursal.nombre,
+            Inventario.cantidad,
+        )
+        .join(Sucursal, Sucursal.id_sucursal == Inventario.id_sucursal)
+        .where(
+            Inventario.id_producto.in_(product_ids),
+            Sucursal.activo.is_(True),
+            Inventario.cantidad > 0,
+        )
+        .order_by(Sucursal.nombre)
+    )
+    if id_sucursal is not None:
+        stmt = stmt.where(Inventario.id_sucursal == id_sucursal)
+    mapa: dict[int, List[dict]] = {}
+    for pid, sid, snombre, cant in db.execute(stmt).all():
+        mapa.setdefault(int(pid), []).append(
+            {"id_sucursal": int(sid), "sucursal_nombre": snombre, "cantidad": int(cant)}
+        )
+    return mapa
 
 
 def _check_supplier(db: Session, id_proveedor: Optional[int]) -> None:
@@ -153,6 +191,30 @@ def list_categories(db: Session) -> List[str]:
         .order_by(Producto.categoria)
     )
     return list(db.scalars(stmt))
+
+
+def rename_category(db: Session, anterior: str, nueva: str) -> int:
+    stmt = (
+        update(Producto)
+        .where(Producto.activo.is_(True), func.lower(Producto.categoria) == anterior.lower())
+        .values(categoria=nueva)
+    )
+    res = db.execute(stmt)
+    db.commit()
+    cache.invalidate_catalog()
+    return int(res.rowcount or 0)
+
+
+def delete_category(db: Session, nombre: str) -> int:
+    stmt = (
+        update(Producto)
+        .where(Producto.activo.is_(True), func.lower(Producto.categoria) == nombre.lower())
+        .values(categoria=None)
+    )
+    res = db.execute(stmt)
+    db.commit()
+    cache.invalidate_catalog()
+    return int(res.rowcount or 0)
 
 
 def _detect_extension(content: bytes) -> Optional[str]:

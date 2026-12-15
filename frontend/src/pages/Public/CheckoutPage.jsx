@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import PageHeader from "../../components/public/PageHeader";
 import CartSummary from "../../components/layout/CartSummary";
@@ -14,10 +14,12 @@ import { useBranchOptions } from "../../hooks/useBranches";
 import { useCreateSale } from "../../hooks/useSales";
 import { useMyRxRecipes } from "../../hooks/useRecipes";
 import { cubre, itemsDe } from "../../lib/recipes";
+import { stockEnSucursal } from "../../lib/cartItems";
+import { getProductById } from "../../services/productService";
 
 export default function CheckoutPage() {
   const { user } = useAuth();
-  const { items, count, total, clear } = useCart();
+  const { items, count, total, setQuantity, syncStock, clear } = useCart();
   const navigate = useNavigate();
   const {
     data: branches,
@@ -26,6 +28,39 @@ export default function CheckoutPage() {
     refetch,
   } = useBranchOptions();
   const { submit, submitting, error } = useCreateSale();
+  const [selectedBranchId, setSelectedBranchId] = useState("");
+
+  // Sincroniza stock en vivo por sucursal para todos los productos del carrito
+  const itemIdsKey = items.map((i) => i.id_producto).sort((a, b) => a - b).join(",");
+  useEffect(() => {
+    if (!itemIdsKey) return;
+    let cancelled = false;
+    const ids = itemIdsKey.split(",").map(Number);
+    Promise.all(ids.map((id) => getProductById(id).catch(() => null))).then((results) => {
+      if (cancelled) return;
+      const byId = {};
+      results.forEach((p) => {
+        if (p?.id_producto) byId[p.id_producto] = p;
+      });
+      if (Object.keys(byId).length > 0) syncStock(byId);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [itemIdsKey, syncStock]);
+
+  const selectedBranch = branches?.find(
+    (b) => String(b.id_sucursal) === String(selectedBranchId),
+  );
+  const sinStockSucursal = selectedBranch
+    ? items
+        .map((i) => ({
+          ...i,
+          disponibleSucursal: stockEnSucursal(i, selectedBranch.id_sucursal),
+        }))
+        .filter((i) => i.cantidad > i.disponibleSucursal)
+    : [];
+
   const hayRx = items.some((i) => i.requiere_receta);
   const { data: recetasData, loading: recetasLoading } = useMyRxRecipes(
     hayRx && user?.rol === "cliente",
@@ -42,8 +77,14 @@ export default function CheckoutPage() {
 
   if (items.length === 0 && !done) return <Navigate to="/cart" replace />;
 
+  const ajustarAlStockDeSucursal = () => {
+    sinStockSucursal.forEach((i) => {
+      setQuantity(i.id_producto, i.disponibleSucursal);
+    });
+  };
+
   const handleSubmit = async (values) => {
-    if (sinReceta.length > 0) return;
+    if (sinReceta.length > 0 || sinStockSucursal.length > 0) return;
     const venta = await submit({
       id_sucursal: Number(values.id_sucursal),
       items: items.map(({ id_producto, cantidad }) => ({
@@ -134,15 +175,48 @@ export default function CheckoutPage() {
               </Alert>
             )}
 
+            {sinStockSucursal.length > 0 && selectedBranch && (
+              <Alert type="warning">
+                <p className="font-semibold">
+                  Stock insuficiente en {selectedBranch.nombre}:
+                </p>
+                <ul className="mt-1 list-disc pl-5">
+                  {sinStockSucursal.map((i) => (
+                    <li key={i.id_producto}>
+                      {i.nombre}: pediste {i.cantidad} u., pero hay{" "}
+                      {i.disponibleSucursal} u. disponibles en esta sede
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-2 flex flex-wrap gap-4">
+                  <button
+                    type="button"
+                    onClick={ajustarAlStockDeSucursal}
+                    className="font-semibold underline"
+                  >
+                    Ajustar cantidades al stock de {selectedBranch.nombre}
+                  </button>
+                  <Link to="/cart" className="font-semibold underline">
+                    Editar carrito
+                  </Link>
+                </div>
+              </Alert>
+            )}
+
             {ready && (
               <CheckoutForm
                 user={user}
                 branches={branches}
                 onSubmit={handleSubmit}
+                onBranchChange={setSelectedBranchId}
               />
             )}
 
-            <CheckoutItems items={items} />
+            <CheckoutItems
+              items={items}
+              selectedBranchId={selectedBranch?.id_sucursal}
+              selectedBranchName={selectedBranch?.nombre}
+            />
           </div>
 
           <CartSummary count={count} total={total}>
@@ -154,7 +228,12 @@ export default function CheckoutPage() {
               form={CHECKOUT_FORM_ID}
               className="w-full"
               loading={submitting}
-              disabled={!ready || recetasLoading || sinReceta.length > 0}
+              disabled={
+                !ready ||
+                recetasLoading ||
+                sinReceta.length > 0 ||
+                sinStockSucursal.length > 0
+              }
             >
               Confirmar compra
             </Button>

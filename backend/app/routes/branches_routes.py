@@ -2,8 +2,10 @@
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
 
+from app.core import cache
 from app.db.session import get_db
 from app.dependencies.auth_dependencies import get_current_user, require_role
 from app.models.user_model import Usuario
@@ -34,6 +36,18 @@ def list_branches(
     _user: Usuario = Depends(require_role("admin", "empleado")),
 ):
     return branch_service.list_branches(db, q=q, activo=activo)
+
+
+# Sucursales activas publicas para mostrar disponibilidad en tienda
+@router.get("/public", response_model=List[BranchOptionOut])
+def list_public_branches(db: Session = Depends(get_db)):
+    hit = cache.get_json("branches:public")
+    if hit is not None:
+        return hit
+    rows = branch_service.list_branches(db, q=None, activo=True)
+    out = [BranchOptionOut.model_validate(b) for b in rows]
+    cache.set_json("branches:public", jsonable_encoder(out), ttl=300)
+    return out
 
 
 # Sucursales activas disponibles para el checkout del cliente
@@ -76,7 +90,9 @@ def create_branch(
     db: Session = Depends(get_db),
     _admin: Usuario = Depends(require_role("admin")),
 ):
-    return branch_service.create_branch(db, data)
+    res = branch_service.create_branch(db, data)
+    cache.delete("branches:public")
+    return res
 
 
 # Actualizar una sucursal
@@ -92,7 +108,9 @@ def update_branch(
     if branch is None:
         raise _not_found()
 
-    return branch_service.update_branch(db, branch, data)
+    res = branch_service.update_branch(db, branch, data)
+    cache.delete("branches:public")
+    return res
 
 
 # Eliminar una sucursal
@@ -108,5 +126,6 @@ def delete_branch(
         raise _not_found()
 
     branch_service.delete_branch(db, branch)
+    cache.delete("branches:public")
 
     return Response(status_code=status.HTTP_204_NO_CONTENT)

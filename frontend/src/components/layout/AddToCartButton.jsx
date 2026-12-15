@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, CircleSlash, Minus, Plus, ShoppingCart } from "lucide-react";
 import { useCart } from "../../context/CartContext";
+import { maxStockPorSucursal } from "../../lib/cartItems";
 import { cn } from "../../lib/utils";
 
 const stepperBtn =
@@ -25,8 +26,9 @@ export default function AddToCartButton({
 
   const enCarrito =
     items.find((i) => i.id_producto === product.id_producto)?.cantidad ?? 0;
-  const agotado = !(product.stock_total > 0);
-  const tope = Math.min(product.stock_total ?? 0, maxCantidad ?? Infinity);
+  const stockComprable = maxStockPorSucursal(product);
+  const agotado = stockComprable <= 0;
+  const tope = Math.min(stockComprable, maxCantidad ?? Infinity);
   const disponible = Math.max(0, tope - enCarrito);
   const maximo = !agotado && disponible === 0;
   const cantidad = Math.min(Math.max(Number(quantity) || 1, 1), Math.max(disponible, 1));
@@ -45,7 +47,11 @@ export default function AddToCartButton({
 
   const handleType = (e) => {
     const digits = e.target.value.replace(/\D/g, "");
-    setQuantity(digits === "" ? "" : Number(digits));
+    if (digits === "") {
+      setQuantity("");
+      return;
+    }
+    setQuantity(Math.min(Number(digits), Math.max(disponible, 1)));
   };
 
   const blocked = agotado || maximo || disabled;

@@ -78,6 +78,7 @@ services:
       - ./backend/.env
     ports:
       - "127.0.0.1:8010:8000"
+      - "[::1]:8010:8000"
     volumes:
       - ./backend:/app
       - pharmasphere_hf_cache:/home/appuser/.cache/huggingface

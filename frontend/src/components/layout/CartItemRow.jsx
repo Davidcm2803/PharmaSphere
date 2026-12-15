@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { MapPin, Minus, Plus, Trash2 } from "lucide-react";
 import { ProductImage } from "./ProductCard";
 import { formatPrice } from "../../lib/format";
+import { maxStockPorSucursal } from "../../lib/cartItems";
 
 const stepperBtn =
   "group flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-brand-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-ring disabled:cursor-not-allowed disabled:text-brand-muted-foreground sm:h-9 sm:w-9";
@@ -17,9 +18,10 @@ export default function CartItemRow({ item, onQuantityChange, onRemove }) {
     imagen_url,
     requiere_receta,
     cantidad,
-    stock_total,
+    stock_por_sucursal = [],
   } = item;
-  const sinMasStock = cantidad >= stock_total;
+  const maxStock = maxStockPorSucursal(item);
+  const sinMasStock = cantidad >= maxStock;
 
   return (
     <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-3 rounded-2xl border border-brand-border bg-brand-card p-3 sm:gap-x-4 sm:p-4">
@@ -41,6 +43,20 @@ export default function CartItemRow({ item, onQuantityChange, onRemove }) {
         <p className="mt-1 text-sm text-brand-muted-foreground">
           {formatPrice(precio)} c/u
         </p>
+        {stock_por_sucursal.length > 0 ? (
+          <p className="mt-1 flex items-center gap-1 text-xs text-brand-muted-foreground">
+            <MapPin className="size-3 shrink-0 text-brand-primary" aria-hidden="true" />
+            <span>
+              {stock_por_sucursal
+                .map((s) => `${s.sucursal_nombre.replace(/^Farmacia\s+/i, "")}: ${s.cantidad}`)
+                .join(" · ")}
+            </span>
+          </p>
+        ) : (
+          <p className="mt-1 text-xs text-brand-muted-foreground">
+            {maxStock > 0 ? `Máx. disponible: ${maxStock} u.` : "Sin existencias"}
+          </p>
+        )}
         {requiere_receta && (
           <span className="mt-1 inline-flex rounded-full bg-brand-warning-soft px-2.5 py-0.5 text-xs font-semibold text-brand-warning">
             Requiere receta

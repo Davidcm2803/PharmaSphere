@@ -29,7 +29,7 @@
 
 <br />
 
-**[Características](#características-principales)** · **[Copilots & RAG](#dual-ai-copilot-y-pipeline-rag)** · **[Arquitectura](#arquitectura-del-sistema)** · **[Seguridad](#seguridad-y-hardening)** · **[Instalación](#guía-de-instalación-y-uso)** · **[API](#documentación-de-la-api)**
+**[Características](#características-principales)** · **[Copilots & RAG](#dual-ai-copilot-y-pipeline-rag)** · **[Arquitectura](#arquitectura-del-sistema)** · **[Seguridad](#seguridad-y-hardening)** · **[Instalación](#guía-de-instalación-y-uso)** · **[API](#documentación-de-la-api)** · **[Guía Técnica TI](./GUIA_TECNICA_DE_USO.md)**
 
 </div>
 

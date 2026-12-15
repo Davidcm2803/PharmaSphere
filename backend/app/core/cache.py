@@ -165,7 +165,7 @@ def invalidate_catalog() -> None:
     delete_pattern("reports:*")
 
 
-# Se llama DESPUÉS del db.commit() cuando cambia stock o hay venta/compra: borra el listado de productos y los reportes.
+# Se llama DESPUÉS del db.commit() cuando cambia stock o hay venta/compra: borra catálogo de productos y reportes.
 def invalidate_stock() -> None:
-    delete_pattern("products:list:*")
+    delete_pattern("products:*")
     delete_pattern("reports:*")

@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useForm, Controller } from "react-hook-form";
+import { Tags } from "lucide-react";
 import { cn } from "../../../lib/utils";
+import { useAuth } from "../../../context/AuthContext";
 import useFetch from "../../../hooks/useFetch";
 import { useProductImageUpload } from "../../../hooks/useProducts";
 import { ENDPOINTS, apiFetch } from "../../../config/api";
@@ -11,6 +13,7 @@ import Field from "../ui/Field";
 import ImageField from "../ui/ImageField";
 import Notice from "../ui/Notice";
 import Panel from "../ui/Panel";
+import CategoryManagerModal from "./CategoryManagerModal";
 
 const FIELDS = ["nombre", "descripcion", "categoria", "precio", "costo", "requiere_receta", "imagen_url", "id_proveedor"];
 
@@ -27,7 +30,7 @@ const toDefaults = (p) => ({
   descripcion: p?.descripcion ?? "",
   categoria: p?.categoria ?? "",
   precio: p ? String(p.precio) : "",
-  costo: p ? String(p.costo ?? 0) : "",
+  costo: p && p.costo != null ? String(p.costo) : "",
   requiere_receta: p?.requiere_receta ?? false,
   imagen_url: p?.imagen_url ?? "",
   id_proveedor: p?.id_proveedor ?? null,
@@ -39,10 +42,10 @@ const toPayload = (v) => ({
   descripcion: v.descripcion.trim() || null,
   categoria: (v.categoria ?? "").trim() || null,
   precio: Number(v.precio),
-  costo: Number(v.costo || 0),
+  costo: Number(v.costo),
   requiere_receta: Boolean(v.requiere_receta),
   imagen_url: v.imagen_url.trim() || null,
-  id_proveedor: v.id_proveedor ?? null,
+  id_proveedor: Number(v.id_proveedor),
 });
 
 const asList = (d) => (Array.isArray(d) ? d : (d?.items ?? []));
@@ -51,12 +54,16 @@ const maxPrice = 99999999.99;
 // Sin `product` crea (POST). Con `product` edita (PUT /products/{id}).
 export default function ProductForm({ product }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = user?.rol === "admin";
   const isEdit = Boolean(product);
   const [formError, setFormError] = useState(null);
+  const [showCatModal, setShowCatModal] = useState(false);
+  const [customCategories, setCustomCategories] = useState([]);
   const { upload, uploading, error: uploadError } = useProductImageUpload();
 
   const {
-    register, handleSubmit, setError, control,
+    register, handleSubmit, setError, setValue, getValues, control,
     formState: { errors, isSubmitting },
   } = useForm({ defaultValues: toDefaults(product) });
 
@@ -71,7 +78,42 @@ export default function ProductForm({ product }) {
     value: s.id_proveedor,
     label: s.nombre,
   }));
-  const categoryOptions = (categories.data ?? []).map((c) => ({ value: c, label: c }));
+
+  const allCategories = useMemo(() => {
+    const merged = [...(categories.data ?? []), ...customCategories];
+    const seen = new Set();
+    return merged
+      .filter((c) => {
+        const key = c.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .sort((a, b) => a.localeCompare(b, "es"));
+  }, [categories.data, customCategories]);
+
+  const categoryOptions = allCategories.map((c) => ({ value: c, label: c }));
+
+  const handleAddLocalCategory = (name) => {
+    setCustomCategories((prev) => [...prev, name]);
+    setValue("categoria", name, { shouldValidate: true });
+  };
+
+  const handleRenamedCategory = async (anterior, nueva) => {
+    setCustomCategories((prev) => prev.map((c) => (c.toLowerCase() === anterior.toLowerCase() ? nueva : c)));
+    if ((getValues("categoria") ?? "").toLowerCase() === anterior.toLowerCase()) {
+      setValue("categoria", nueva, { shouldValidate: true });
+    }
+    await categories.refetch();
+  };
+
+  const handleDeletedCategory = async (nombre) => {
+    setCustomCategories((prev) => prev.filter((c) => c.toLowerCase() !== nombre.toLowerCase()));
+    if ((getValues("categoria") ?? "").toLowerCase() === nombre.toLowerCase()) {
+      setValue("categoria", "", { shouldValidate: true });
+    }
+    await categories.refetch();
+  };
 
   const onSubmit = async (values) => {
     setFormError(null);
@@ -92,6 +134,7 @@ export default function ProductForm({ product }) {
   };
 
   return (
+    <>
     <form onSubmit={handleSubmit(onSubmit)} noValidate>
       {formError && <Notice type="error" className="mt-6">{formError}</Notice>}
 
@@ -119,33 +162,60 @@ export default function ProductForm({ product }) {
             />
           </Field>
 
-          <Field label="Categoría" error={errors.categoria?.message} hint="Elige una existente o escribe una nueva.">
-            <Controller
-              name="categoria"
-              control={control}
-              rules={{ maxLength: { value: 100, message: "Máximo 100 caracteres" } }}
-              render={({ field }) => (
-                <Dropdown
-                  creatable
-                  options={categoryOptions}
-                  value={field.value}
-                  onChange={field.onChange}
-                  isLoading={categories.loading}
-                  error={errors.categoria}
-                  placeholder="Ej. Analgésicos"
+          <Field
+            label="Categoría"
+            required
+            error={errors.categoria?.message}
+            hint={isAdmin ? "Selecciona una categoría, escribe una nueva o gestiónalas desde el botón." : "Selecciona una categoría."}
+          >
+            <div className="flex items-start gap-2">
+              <div className="min-w-0 flex-1">
+                <Controller
+                  name="categoria"
+                  control={control}
+                  rules={{
+                    required: "La categoría es obligatoria",
+                    maxLength: { value: 100, message: "Máximo 100 caracteres" },
+                    validate: (v) => (v ?? "").trim().length > 0 || "La categoría es obligatoria",
+                  }}
+                  render={({ field }) => (
+                    <Dropdown
+                      creatable={isAdmin}
+                      options={categoryOptions}
+                      value={field.value}
+                      onChange={field.onChange}
+                      isLoading={categories.loading}
+                      error={errors.categoria}
+                      placeholder="Selecciona una categoría"
+                    />
+                  )}
                 />
+              </div>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setShowCatModal(true)}
+                  title="Gestionar categorías"
+                  aria-label="Gestionar categorías"
+                  className="flex h-11 shrink-0 items-center gap-1.5 rounded-lg border border-brand-border bg-brand-card px-3 text-xs font-semibold text-brand-foreground transition-colors hover:border-brand-primary hover:text-brand-primary"
+                >
+                  <Tags className="h-4 w-4" />
+                  <span className="hidden sm:inline">Gestionar</span>
+                </button>
               )}
-            />
+            </div>
           </Field>
 
           <Field
             label="Proveedor"
+            required
             error={errors.id_proveedor?.message}
-            hint={suppliers.error ? "No se pudo cargar la lista de proveedores. Puedes dejarlo vacío y asignarlo después." : undefined}
+            hint={suppliers.error ? "No se pudo cargar la lista de proveedores." : undefined}
           >
             <Controller
               name="id_proveedor"
               control={control}
+              rules={{ required: "El proveedor es obligatorio" }}
               render={({ field }) => (
                 <Dropdown
                   options={supplierOptions}
@@ -153,7 +223,7 @@ export default function ProductForm({ product }) {
                   onChange={field.onChange}
                   isLoading={suppliers.loading}
                   error={errors.id_proveedor}
-                  placeholder="Sin proveedor"
+                  placeholder="Selecciona un proveedor"
                 />
               )}
             />
@@ -172,13 +242,15 @@ export default function ProductForm({ product }) {
             />
           </Field>
 
-          <Field label="Costo de compra (₡)" error={errors.costo?.message} hint="Solo lo ve el administrador. Se usa para calcular ganancias.">
+          <Field label="Costo de compra (₡)" required error={errors.costo?.message} hint="Solo lo ve el administrador. Se usa para calcular ganancias.">
             <input
               type="number" step="0.01" inputMode="decimal"
               className={inputClass(errors.costo)}
               placeholder="0.00"
               {...register("costo", {
-                validate: (v) => v === "" || (Number(v) >= 0 && Number(v) <= maxPrice) || "Debe ser un monto entre 0 y 99,999,999.99",
+                required: "El costo es obligatorio",
+                validate: (v) =>
+                  Number(v) > 0 ? Number(v) <= maxPrice || "El costo es demasiado alto" : "Debe ser mayor que 0",
               })}
             />
           </Field>
@@ -219,5 +291,16 @@ export default function ProductForm({ product }) {
         </ActionButton>
       </div>
     </form>
+
+      {showCatModal && isAdmin && (
+        <CategoryManagerModal
+          categories={allCategories}
+          onClose={() => setShowCatModal(false)}
+          onAddLocal={handleAddLocalCategory}
+          onRenamed={handleRenamedCategory}
+          onDeleted={handleDeletedCategory}
+        />
+      )}
+    </>
   );
 }

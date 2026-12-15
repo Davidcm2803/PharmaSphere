@@ -11,6 +11,9 @@ from app.db.session import get_db
 from app.dependencies.auth_dependencies import bearer_scheme, get_current_user, require_role
 from app.models.user_model import Usuario
 from app.schemas.product_schema import (
+    BranchStockOut,
+    CategoryActionOut,
+    CategoryRenameIn,
     ImageUploadOut,
     ProductAdminOut,
     ProductCreate,
@@ -37,9 +40,11 @@ def get_optional_user(
         return None
 
 
-def _out(schema, product, stock: int):
+def _out(schema, product, stock: int, branches: Optional[List[dict]] = None):
     out = schema.model_validate(product)
     out.stock_total = stock
+    if branches is not None:
+        out.stock_por_sucursal = [BranchStockOut(**b) for b in branches]
     return out
 
 
@@ -68,7 +73,7 @@ def list_products(
             detail="precio_min no puede ser mayor que precio_max",
         )
     is_admin = user is not None and user.rol == "admin"
-    use_cache = not is_admin and id_sucursal is None and not solo_con_stock
+    use_cache = not is_admin
     # Solo parámetros validados y conocidos entran en la clave de caché
     cache_params = {
         "q": q,
@@ -76,6 +81,8 @@ def list_products(
         "precio_min": str(precio_min) if precio_min is not None else None,
         "precio_max": str(precio_max) if precio_max is not None else None,
         "requiere_receta": requiere_receta,
+        "id_sucursal": id_sucursal,
+        "solo_con_stock": solo_con_stock,
         "orden": orden.value,
         "page": params.page,
         "page_size": params.page_size,
@@ -98,7 +105,10 @@ def list_products(
         solo_con_stock=solo_con_stock,
     )
     schema = ProductAdminOut if is_admin else ProductOut
-    items = [_out(schema, p, stock) for p, stock in rows]
+    stock_map = product_service.get_stock_by_branch(
+        db, [p.id_producto for p, _ in rows], id_sucursal=id_sucursal
+    )
+    items = [_out(schema, p, stock, stock_map.get(p.id_producto, [])) for p, stock in rows]
     page = build_page(items, total, params)
     if use_cache:
         cache.set_json(key, jsonable_encoder(page), ttl=60)
@@ -127,11 +137,20 @@ def get_product(
     user: Optional[Usuario] = Depends(get_optional_user),
 ):
     is_admin = user is not None and user.rol == "admin"
+    cache_key = f"products:detail:{id_producto}"
+    if not is_admin:
+        hit = cache.get_json(cache_key)
+        if hit is not None:
+            return hit
     product = product_service.get_product(db, id_producto, only_active=not is_admin)
     if product is None:
         raise _not_found()
     stock = product_service.get_stock_total(db, id_producto)
-    return _out(ProductAdminOut if is_admin else ProductOut, product, stock)
+    branches = product_service.get_stock_by_branch(db, [id_producto]).get(id_producto, [])
+    out = _out(ProductAdminOut if is_admin else ProductOut, product, stock, branches)
+    if not is_admin:
+        cache.set_json(cache_key, jsonable_encoder(out), ttl=60)
+    return out
 
 
 @router.post("", response_model=ProductAdminOut, status_code=status.HTTP_201_CREATED)
@@ -177,3 +196,25 @@ def delete_product(
 @categories_router.get("", response_model=List[str])
 def list_categories(db: Session = Depends(get_db)):
     return product_service.list_categories(db)
+
+
+@categories_router.put("", response_model=CategoryActionOut)
+def rename_category(
+    data: CategoryRenameIn,
+    db: Session = Depends(get_db),
+    _admin: Usuario = Depends(require_role("admin")),
+):
+    if data.anterior.lower() == data.nueva.lower() and data.anterior == data.nueva:
+        return {"actualizados": 0, "categoria": data.nueva}
+    actualizados = product_service.rename_category(db, data.anterior, data.nueva)
+    return {"actualizados": actualizados, "categoria": data.nueva}
+
+
+@categories_router.delete("", response_model=CategoryActionOut)
+def delete_category(
+    nombre: str = Query(..., min_length=1, max_length=100),
+    db: Session = Depends(get_db),
+    _admin: Usuario = Depends(require_role("admin")),
+):
+    actualizados = product_service.delete_category(db, nombre.strip())
+    return {"actualizados": actualizados, "categoria": None}

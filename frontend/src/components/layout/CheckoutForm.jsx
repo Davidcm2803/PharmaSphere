@@ -16,12 +16,17 @@ const PHONE_RULE = {
 const section = "rounded-3xl border border-brand-border bg-brand-card p-6";
 
 // Formulario del checkout: sucursal de retiro y datos del cliente. No hace fetch; avisa por onSubmit
-export default function CheckoutForm({ user, branches, onSubmit }) {
+export default function CheckoutForm({ user, branches, onSubmit, onBranchChange }) {
   const {
     register,
     handleSubmit,
     formState: { errors },
   } = useForm({ defaultValues: { id_sucursal: "", telefono: "", cedula: "" } });
+
+  const sucursalField = register("id_sucursal", {
+    required: "Elige dónde retirar tu pedido",
+    onChange: (e) => onBranchChange?.(e.target.value),
+  });
 
   return (
     <form
@@ -41,9 +46,7 @@ export default function CheckoutForm({ user, branches, onSubmit }) {
           id="id_sucursal"
           label="Sucursal"
           error={errors.id_sucursal?.message}
-          {...register("id_sucursal", {
-            required: "Elige dónde retirar tu pedido",
-          })}
+          {...sucursalField}
         >
           <option value="">Elige una sucursal</option>
           {branches.map((b) => (

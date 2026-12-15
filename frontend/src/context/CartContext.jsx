@@ -8,7 +8,7 @@ import {
   useState,
 } from "react";
 import { useAuth } from "./AuthContext";
-import { mergeCartItems } from "../lib/cartItems";
+import { maxStockPorSucursal, mergeCartItems } from "../lib/cartItems";
 
 // Clave vieja (un solo carrito para todos). Se borra: mezclaba los carritos de distintas cuentas
 const LEGACY_CART_KEY = "pharmasphere_cart";
@@ -87,11 +87,16 @@ export function CartProvider({ children }) {
     [],
   );
 
-  // Guarda solo lo necesario para pintar el carrito. El precio real y el stock los valida el backend al comprar
+  // Guarda lo necesario para pintar el carrito y limita al máximo comprable en una sucursal
   const addItem = useCallback(
     (product, cantidad = 1) => {
       updateItems((current) => {
-        const max = product.stock_total ?? Infinity;
+        const stockSucursales = Array.isArray(product.stock_por_sucursal)
+          ? product.stock_por_sucursal
+          : [];
+        const max = maxStockPorSucursal(product);
+        if (max < 1) return current;
+
         const existing = current.find(
           (i) => i.id_producto === product.id_producto,
         );
@@ -101,13 +106,16 @@ export function CartProvider({ children }) {
             i.id_producto === product.id_producto
               ? {
                   ...i,
-                  stock_total: max,
+                  precio: Number(product.precio ?? i.precio),
+                  stock_total: Number(product.stock_total ?? i.stock_total ?? max),
+                  stock_por_sucursal: stockSucursales.length
+                    ? stockSucursales
+                    : (i.stock_por_sucursal ?? []),
                   cantidad: Math.min(i.cantidad + cantidad, max),
                 }
               : i,
           );
         }
-        if (max < 1) return current;
 
         return [
           ...current,
@@ -117,11 +125,38 @@ export function CartProvider({ children }) {
             precio: Number(product.precio),
             imagen_url: product.imagen_url ?? null,
             requiere_receta: Boolean(product.requiere_receta),
-            stock_total: max,
+            stock_total: Number(product.stock_total ?? max),
+            stock_por_sucursal: stockSucursales,
             cantidad: Math.min(cantidad, max),
           },
         ];
       });
+    },
+    [updateItems],
+  );
+
+  // Sincroniza stock/precio real desde el backend y ajusta cantidades que excedan el máximo
+  const syncStock = useCallback(
+    (productsById) => {
+      updateItems((current) =>
+        current.map((i) => {
+          const fresh = productsById[i.id_producto];
+          if (!fresh) return i;
+          const updated = {
+            ...i,
+            precio: Number(fresh.precio ?? i.precio),
+            stock_total: Number(fresh.stock_total ?? 0),
+            stock_por_sucursal: Array.isArray(fresh.stock_por_sucursal)
+              ? fresh.stock_por_sucursal
+              : [],
+          };
+          const max = maxStockPorSucursal(updated);
+          return {
+            ...updated,
+            cantidad: max > 0 ? Math.min(i.cantidad, max) : i.cantidad,
+          };
+        }),
+      );
     },
     [updateItems],
   );
@@ -140,14 +175,12 @@ export function CartProvider({ children }) {
     (id_producto, cantidad) => {
       updateItems((current) =>
         current
-          .map((i) =>
-            i.id_producto === id_producto
-              ? {
-                  ...i,
-                  cantidad: Math.min(cantidad, i.stock_total ?? Infinity),
-                }
-              : i,
-          )
+          .map((i) => {
+            if (i.id_producto !== id_producto) return i;
+            const max = maxStockPorSucursal(i);
+            const clamped = max > 0 ? Math.min(cantidad, max) : 0;
+            return { ...i, cantidad: clamped };
+          })
           .filter((i) => i.cantidad > 0),
       );
     },
@@ -164,9 +197,10 @@ export function CartProvider({ children }) {
       addItem,
       removeItem,
       setQuantity,
+      syncStock,
       clear,
     }),
-    [items, addItem, removeItem, setQuantity, clear],
+    [items, addItem, removeItem, setQuantity, syncStock, clear],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

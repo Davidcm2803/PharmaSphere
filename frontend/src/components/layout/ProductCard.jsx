@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Pill } from "lucide-react";
+import { MapPin, Pill } from "lucide-react";
 import { assetUrl } from "../../config/api";
 import { formatPrice } from "../../lib/format";
+import { maxStockPorSucursal } from "../../lib/cartItems";
 import AddToCartButton from "./AddToCartButton";
 
 // Muestra imagen_url como fallback y la foto nunca lo estira. `className` se usa para el padding interno.
@@ -39,7 +40,10 @@ export default function ProductCard({ product }) {
     precio,
     requiere_receta,
     imagen_url,
+    stock_total = 0,
+    stock_por_sucursal = [],
   } = product;
+  const disponible = maxStockPorSucursal(product) > 0;
 
   return (
     <div className="group/card flex h-full flex-col transition-all duration-300 ease-out group-hover/list:not-hover:scale-[0.95] group-hover/list:not-hover:opacity-75">
@@ -53,6 +57,11 @@ export default function ProductCard({ product }) {
           {requiere_receta && (
             <span className="absolute left-3 top-3 rounded-full bg-brand-warning-soft px-3 py-1 text-xs font-semibold text-brand-warning">
               Requiere receta
+            </span>
+          )}
+          {!disponible && (
+            <span className="absolute bottom-3 left-3 rounded-full bg-brand-danger-soft px-3 py-1 text-xs font-semibold text-brand-danger">
+              Agotado
             </span>
           )}
         </div>
@@ -76,6 +85,22 @@ export default function ProductCard({ product }) {
               {descripcion}
             </p>
           )}
+          <div className="mt-1.5 flex items-start gap-1.5 text-xs">
+            {disponible ? (
+              <>
+                <MapPin className="mt-0.5 size-3.5 shrink-0 text-brand-success" aria-hidden="true" />
+                <span className="line-clamp-2 text-brand-muted-foreground">
+                  {stock_por_sucursal.length > 0
+                    ? stock_por_sucursal
+                        .map((s) => `${s.sucursal_nombre.replace(/^Farmacia\s+/i, "")}: ${s.cantidad}`)
+                        .join(" · ")
+                    : `${stock_total} u. disponibles`}
+                </span>
+              </>
+            ) : (
+              <span className="font-semibold text-brand-danger">Sin existencias</span>
+            )}
+          </div>
         </div>
       </Link>
 

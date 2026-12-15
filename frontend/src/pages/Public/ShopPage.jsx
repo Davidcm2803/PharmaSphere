@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Check, ChevronDown, ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { useCategories, useProducts } from "../../hooks/useProducts";
+import { usePublicBranches } from "../../hooks/useBranches";
 import ProductList from "../../components/layout/ProductList";
 import PageHeader from "../../components/public/PageHeader";
 import ShopSortSelect from "../../components/public/ShopSortSelect";
@@ -32,6 +33,7 @@ export default function ShopPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const q = sp.get("q") ?? "";
   const categoria = sp.get("categoria") ?? "";
+  const sucursal = sp.get("id_sucursal") ?? "";
   const precioMin = sp.get("precio_min") ?? "";
   const precioMax = sp.get("precio_max") ?? "";
   const orden = sp.get("orden") ?? "recientes";
@@ -40,6 +42,7 @@ export default function ShopPage() {
   const { data, loading, error, retry } = useProducts({
     q,
     categoria,
+    id_sucursal: sucursal,
     precio_min: precioMin,
     precio_max: precioMax,
     orden,
@@ -47,6 +50,7 @@ export default function ShopPage() {
     page_size: PAGE_SIZE,
   });
   const { data: categories } = useCategories();
+  const { data: branches } = usePublicBranches();
 
   const update = (changes) => {
     const next = new URLSearchParams(sp);
@@ -65,7 +69,10 @@ export default function ShopPage() {
 
   const total = data?.total ?? 0;
   const pages = data?.pages ?? 0;
-  const activeFilters = Number(Boolean(categoria)) + Number(Boolean(precioMin || precioMax));
+  const activeFilters =
+    Number(Boolean(categoria)) +
+    Number(Boolean(sucursal)) +
+    Number(Boolean(precioMin || precioMax));
   const changeSort = (value) => update({ orden: value });
 
   return (
@@ -108,6 +115,30 @@ export default function ShopPage() {
             !filtersOpen && "hidden",
           )}
         >
+          {branches?.length > 0 && (
+            <div>
+              <h2 id="shop-filtros-sucursal" className="mb-2 text-sm font-bold text-brand-foreground">Sucursal</h2>
+              <div role="group" aria-labelledby="shop-filtros-sucursal" className="grid grid-cols-2 gap-2 lg:flex lg:flex-col lg:gap-1">
+                {[{ id_sucursal: "", nombre: "Todas las sedes" }, ...branches].map((b) => {
+                  const val = String(b.id_sucursal);
+                  const selected = sucursal === val;
+                  return (
+                    <button
+                      key={val || "all"}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => update({ id_sucursal: val })}
+                      className={chip(selected)}
+                    >
+                      <span className="min-w-0 wrap-break-word">{b.nombre}</span>
+                      {selected && <Check aria-hidden="true" className="size-3 shrink-0 sm:size-4 lg:hidden" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div>
             <h2 id="shop-filtros-categoria" className="mb-2 text-sm font-bold text-brand-foreground">Categoría</h2>
             <div role="group" aria-labelledby="shop-filtros-categoria" className="grid grid-cols-2 gap-2 lg:flex lg:flex-col lg:gap-1">

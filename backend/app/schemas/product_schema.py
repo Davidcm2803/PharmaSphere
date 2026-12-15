@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 from enum import Enum
-from typing import Annotated, Optional
+from typing import Annotated, List, Optional
 
 from pydantic import (
     BaseModel,
@@ -79,6 +79,12 @@ class _WithCutout(BaseModel):
     def imagen_cutout_url(self) -> Optional[str]:
         return cutout_url(self.id_producto) or alpha_png_url(getattr(self, "imagen_url", None))
 
+class BranchStockOut(BaseModel):
+    id_sucursal: int
+    sucursal_nombre: str
+    cantidad: int
+
+
 #Este se ve en cliente y no incluye costo ni datos internos
 class ProductOut(_WithCutout):
     model_config = ConfigDict(from_attributes=True)
@@ -91,6 +97,7 @@ class ProductOut(_WithCutout):
     imagen_url: Optional[str] = None
     id_proveedor: Optional[int] = None
     stock_total: int = 0
+    stock_por_sucursal: List[BranchStockOut] = Field(default_factory=list)
 
 #Lo que ve el admin
 class ProductAdminOut(ProductOut):
@@ -113,3 +120,15 @@ class TopProductOut(_WithCutout):
 
 class ImageUploadOut(BaseModel):
     imagen_url: str
+
+
+class CategoryRenameIn(BaseModel):
+    anterior: str = Field(min_length=1, max_length=100)
+    nueva: str = Field(min_length=1, max_length=100)
+
+    _strip_texts = field_validator("anterior", "nueva", mode="before")(_strip)
+
+
+class CategoryActionOut(BaseModel):
+    actualizados: int
+    categoria: Optional[str] = None
