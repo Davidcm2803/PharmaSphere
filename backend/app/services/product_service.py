@@ -235,7 +235,12 @@ def save_product_image(content: bytes) -> str:
     ext = _detect_extension(content)
     if ext is None:
         raise InvalidImageError("Formato no válido: usa JPG, PNG o WEBP")
-    _IMAGES_DIR.mkdir(parents=True, exist_ok=True)
     name = f"{uuid.uuid4().hex}.{ext}"
-    (_IMAGES_DIR / name).write_bytes(content)
+    try:
+        _IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        (_IMAGES_DIR / name).write_bytes(content)
+    except OSError:
+        raise InvalidImageError(
+            "El servidor no permite escritura local de imágenes; usa una URL pública de imagen."
+        ) from None
     return f"/static/productos/{name}"

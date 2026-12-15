@@ -1,6 +1,7 @@
 
 import asyncio
 import logging
+import os
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -40,7 +41,11 @@ from app.services.embedding_service import cargar_carpeta, indexar_productos, re
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
-(STATIC_DIR / "productos").mkdir(parents=True, exist_ok=True)
+try:
+    (STATIC_DIR / "productos").mkdir(parents=True, exist_ok=True)
+except OSError:
+    # filesystem de solo lectura en serverless
+    pass
 
 TAGS_METADATA = [
     {
@@ -233,6 +238,11 @@ def _cargar_rag_inicial() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # en Vercel serverless las tablas y Qdrant ya estan provisionados; evita bloquear cold starts
+    if os.getenv("VERCEL"):
+        yield
+        return
+
     # Crea las tablas que falten sin modificar las existentes.
     Base.metadata.create_all(bind=engine)
 
@@ -476,11 +486,12 @@ class CachedStaticFiles(StaticFiles):
         return response
 
 
-app.mount(
-    "/static",
-    CachedStaticFiles(directory=STATIC_DIR),
-    name="static",
-)
+if STATIC_DIR.is_dir():
+    app.mount(
+        "/static",
+        CachedStaticFiles(directory=STATIC_DIR),
+        name="static",
+    )
 
 app.include_router(
     auth_routes.router,
