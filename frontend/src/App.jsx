@@ -14,6 +14,7 @@ import CheckoutPage from "./pages/Public/CheckoutPage";
 import OrderConfirmationPage from "./pages/Public/OrderConfirmationPage";
 import ProfilePage from "./pages/Public/ProfilePage";
 import NotFoundPage from "./pages/Public/NotFoundPage";
+import PptPage from "./pages/Public/PptPage";
 
 const API_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:8010").replace(/\/api\/?$/, "");
 
@@ -33,6 +34,8 @@ export default function App() {
 
   return (
     <Routes>
+      <Route path="/ppt" element={<PptPage />} />
+
       {/* Sitio publico */}
       <Route element={<PublicLayout />}>
         <Route path="/" element={<Home />} />
