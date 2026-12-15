@@ -19,7 +19,7 @@ import { getProductById } from "../../services/productService";
 
 export default function CheckoutPage() {
   const { user } = useAuth();
-  const { items, count, total, setQuantity, syncStock, clear } = useCart();
+  const { items, count, total, setQuantity, removeItem, syncStock, clear } = useCart();
   const navigate = useNavigate();
   const {
     data: branches,
@@ -216,6 +216,8 @@ export default function CheckoutPage() {
               items={items}
               selectedBranchId={selectedBranch?.id_sucursal}
               selectedBranchName={selectedBranch?.nombre}
+              onQuantityChange={setQuantity}
+              onRemove={removeItem}
             />
           </div>
 
